@@ -23,9 +23,9 @@ test.describe('Task owner picker', () => {
             });
             await page.goto(`/tasks/${task.id}`, { waitUntil: 'load' });
             await page.getByRole('button', { name: /^Task owner/ }).click();
-            await expect(page.getByRole('menuitem', { name: `Mo${suffix}` })).toBeVisible();
-            await expect(page.getByRole('menuitem', { name: `Vi${suffix}` })).toHaveCount(0);
-            await page.getByRole('menuitem', { name: `Mo${suffix}` }).click();
+            await expect(page.getByRole('menuitemradio', { name: `Mo${suffix}` })).toBeVisible();
+            await expect(page.getByRole('menuitemradio', { name: `Vi${suffix}` })).toHaveCount(0);
+            await page.getByRole('menuitemradio', { name: `Mo${suffix}` }).click();
             await expect(page.getByRole('button', { name: new RegExp(`^Task owner.*Mo${suffix}`) })).toBeVisible();
             expect(one(`SELECT owner_user_id FROM items WHERE id = '${task.id}'`)).toBe(member);
         } finally {

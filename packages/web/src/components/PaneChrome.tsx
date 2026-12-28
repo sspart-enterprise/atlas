@@ -1,20 +1,14 @@
-import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Menu from '@mui/material/Menu';
-import MenuItem from '@mui/material/MenuItem';
-import ListItemIcon from '@mui/material/ListItemIcon';
-import ListItemText from '@mui/material/ListItemText';
-import Divider from '@mui/material/Divider';
 import Typography from '@mui/material/Typography';
 import { cliIcon } from '../utils/cliIcons.js';
 import type { ICliSession, CliSessionStatus } from '@atlas/shared';
 import { COLOR } from '../theme/colors.js';
-import { TerminalSessionControls, useTerminalStopModal } from './TerminalSessionControls.js';
+import { useSessionActions, useTerminalStopModal } from './TerminalSessionControls.js';
 import { useNavigate } from 'react-router-dom';
 import { sessionDetailUrl } from '../utils/cliSessionRouting.js';
 import { SspartIcon } from '@sspart/ui/icon';
 
-import { SspartIconButton } from '@sspart/ui/button';
+import { SspartMenu } from '@sspart/ui/overlays';
 
 const STATUS_DOT_COLOR: Record<CliSessionStatus, string> = {
     active: COLOR.success.fg,
@@ -31,12 +25,8 @@ interface PaneChromeProps {
 
 export function PaneChrome({ session, onDetach, onStopped }: PaneChromeProps) {
     const navigate = useNavigate();
-    const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-    const close = () => setAnchor(null);
-    // The stop modal lives at PaneChrome scope so it survives the kebab Menu
-    // closing — otherwise the Menu's ~225ms exit would unmount the modal
-    // mid-preflight and Stop-from-kebab would silently fail.
     const { stopRequest, stopModalElement } = useTerminalStopModal(session, onStopped);
+    const actions = useSessionActions(session, stopRequest);
 
     const cliGlyph = cliIcon(session.cli);
 
@@ -77,42 +67,19 @@ export function PaneChrome({ session, onDetach, onStopped }: PaneChromeProps) {
             >
                 {session.title}
             </Typography>
-            <SspartIconButton
-                icon='more'
+            <SspartMenu
                 label="Session actions"
-                size="small"
-                onClick={(e) => setAnchor(e.currentTarget)} />
-            <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={close}>
-                <TerminalSessionControls
-                    session={session}
-                    compact
-                    onMenuItemClick={close}
-                    onStopRequest={stopRequest}
-                />
-                <Divider />
-                <MenuItem
-                    onClick={() => {
-                        close();
-                        navigate(sessionDetailUrl(session));
-                    }}
-                >
-                    <ListItemIcon>
-                        <SspartIcon name='external' size={20} />
-                    </ListItemIcon>
-                    <ListItemText>Open in single view</ListItemText>
-                </MenuItem>
-                <MenuItem
-                    onClick={() => {
-                        close();
-                        onDetach();
-                    }}
-                >
-                    <ListItemIcon>
-                        <SspartIcon name='unlink' size={20} />
-                    </ListItemIcon>
-                    <ListItemText>Detach pane (keep session)</ListItemText>
-                </MenuItem>
-            </Menu>
+                items={[
+                    ...actions,
+                    {
+                        label: 'Open in single view',
+                        icon: 'external',
+                        divider: true,
+                        onClick: () => navigate(sessionDetailUrl(session)),
+                    },
+                    { label: 'Detach pane (keep session)', icon: 'unlink', onClick: onDetach },
+                ]}
+            />
             {stopModalElement}
         </Box>
     );

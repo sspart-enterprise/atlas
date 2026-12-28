@@ -1,12 +1,7 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import Box from '@mui/material/Box';
-import Menu from '@mui/material/Menu';
-import MenuItem from '@mui/material/MenuItem';
-import ListItemIcon from '@mui/material/ListItemIcon';
-import ListItemText from '@mui/material/ListItemText';
-import Divider from '@mui/material/Divider';
 import Typography from '@mui/material/Typography';
 import { cliIcon } from '../utils/cliIcons.js';
 import type { ICliSession } from '@atlas/shared';
@@ -28,6 +23,7 @@ import { keyActivate } from '../utils/keyActivate.js';
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+import { SspartMenu } from '@sspart/ui/overlays';
 
 const STORAGE_KEY = 'atlas.terminal-layout.v1';
 const VALID_KINDS = new Set<LayoutKind>([
@@ -560,114 +556,35 @@ function EmptyPane({ sessions, attachedSet, onAttach, onNew }: EmptyPaneProps) {
                 <SspartButton size="small" onClick={(e) => setAnchor(e.currentTarget)}>
                     Connect ▾
                 </SspartButton>
-                <Menu
+                <SspartMenu
+                    align="left"
                     anchorEl={anchor}
-                    open={Boolean(anchor)}
                     onClose={close}
-                    slotProps={{
-                        paper: {
-                            sx: {
-                                minWidth: 280,
-                                maxHeight: 400,
-                                borderRadius: '10px',
-                                border: `1px solid ${COLOR.border.base}`,
-                            },
-                        },
-                    }}
-                >
-                    <MenuItem
-                        onClick={() => {
-                            close();
-                            onNew();
-                        }}
-                    >
-                        <ListItemIcon>
-                            <SspartIcon name='plus' size={20} />
-                        </ListItemIcon>
-                        <ListItemText>Start new session…</ListItemText>
-                    </MenuItem>
-                    <Divider />
-                    <Typography
-                        sx={{
-                            fontSize: 11,
-                            color: COLOR.text.secondary,
-                            px: 1,
-                            py: 0.25
-                        }}
-                    >
-                        Attach to existing
-                    </Typography>
-                    {attachable.length === 0 ? (
-                        <MenuItem disabled>
-                            <ListItemText primary="No live sessions" secondary="Start one above" />
-                        </MenuItem>
-                    ) : (
-                        attachable.map((s) => {
-                            const taken = attachedSet.has(s.id);
-                            const cliGlyph = cliIcon(s.cli);
-                            return (
-                                <MenuItem
-                                    key={s.id}
-                                    disabled={taken}
-                                    onClick={() => {
-                                        close();
-                                        onAttach(s.id);
-                                    }}
-                                >
-                                    <ListItemIcon>
-                                        <SspartIcon name={cliGlyph} size={20} />
-                                    </ListItemIcon>
-                                    <ListItemText
-                                        primary={
-                                            <Fragment>
-                                                {s.title}
-                                                {taken ? (
-                                                    <Typography
-                                                        component="span"
-                                                        sx={{
-                                                            ml: 0.5,
-                                                            fontSize: 11,
-                                                            color: COLOR.text.secondary,
-                                                        }}
-                                                    >
-                                                        (in another pane)
-                                                    </Typography>
-                                                ) : null}
-                                            </Fragment>
-                                        }
-                                        secondary={`${s.cli} · ${s.status} · ${s.worktree_branch ?? 'no branch'}`}
-                                        slotProps={{
-                                            primary: { sx: { fontSize: 13 } },
-                                            secondary: { sx: { fontSize: 11 } },
-                                        }}
-                                    />
-                                    <Box
-                                        sx={{
-                                            width: 6,
-                                            height: 6,
-                                            borderRadius: '50%',
-                                            ml: 0.5,
-                                            background:
-                                                s.status === 'active'
-                                                    ? COLOR.success.fill
-                                                    : COLOR.warning.fill,
-                                        }}
-                                    />
-                                </MenuItem>
-                            );
-                        })
-                    )}
-                    <Divider />
-                    <MenuItem onClick={close}>
-                        <ListItemIcon>
-                            <SspartIcon name='link' size={20} />
-                        </ListItemIcon>
-                        <ListItemText
-                            primary="Cancel"
-                            slotProps={{ primary: { sx: { fontSize: 13 } } }}
-                        />
-                    </MenuItem>
-                </Menu>
+                    items={[
+                        { label: 'Start new session…', icon: 'plus', onClick: onNew },
+                        ...(attachable.length === 0
+                            ? [
+                                  {
+                                      label: 'No live sessions',
+                                      description: 'Start one above',
+                                      heading: 'Attach to existing',
+                                      divider: true,
+                                      disabled: true,
+                                  },
+                              ]
+                            : attachable.map((s, i) => {
+                                  const taken = attachedSet.has(s.id);
+                                  return {
+                                      label: taken ? `${s.title} (in another pane)` : s.title,
+                                      description: `${s.cli} · ${s.status} · ${s.worktree_branch ?? 'no branch'}`,
+                                      icon: cliIcon(s.cli),
+                                      disabled: taken,
+                                      onClick: () => onAttach(s.id),
+                                      ...(i === 0 && { heading: 'Attach to existing', divider: true }),
+                                  };
+                              })),
+                    ]}
+                />
             </Box>
         </Box>
     );

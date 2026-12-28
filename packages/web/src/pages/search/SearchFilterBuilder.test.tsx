@@ -99,7 +99,7 @@ describe('SearchFilterBuilder', () => {
         openAddMenu();
         fireEvent.click(screen.getByRole('menuitem', { name: 'Type' }));
         // The type submenu renders one menuitem per type; click "Task".
-        const taskItem = screen.getByRole('menuitem', { name: /^Task/ });
+        const taskItem = screen.getByRole('menuitemcheckbox', { name: /^Task/ });
         fireEvent.click(taskItem);
         expect(setFilters).toHaveBeenCalledWith(expect.objectContaining({ types: ['task'] }));
         // Re-render with the task already selected; clicking it again removes it.
@@ -114,7 +114,7 @@ describe('SearchFilterBuilder', () => {
         );
         // Re-open the menu and verify clicking the chip opens the picker on it.
         fireEvent.click(screen.getByText('Type:'));
-        const taskItem2 = screen.getByRole('menuitem', { name: /^Task/ });
+        const taskItem2 = screen.getByRole('menuitemcheckbox', { name: /^Task/ });
         fireEvent.click(taskItem2);
         expect(setFilters).toHaveBeenLastCalledWith(expect.objectContaining({ types: [] }));
     });
@@ -238,7 +238,7 @@ describe('SearchFilterBuilder', () => {
         );
         openAddMenu();
         fireEvent.click(screen.getByRole('menuitem', { name: 'Labels' }));
-        fireEvent.click(screen.getByRole('menuitem', { name: /urgent/i }));
+        fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /urgent/i }));
         expect(setFilters).toHaveBeenCalledWith(expect.objectContaining({ labels: ['urgent'] }));
         rerender(
             <SearchFilterBuilder
@@ -251,7 +251,7 @@ describe('SearchFilterBuilder', () => {
             />
         );
         fireEvent.click(screen.getByText('Labels:'));
-        fireEvent.click(screen.getByRole('menuitem', { name: /urgent/i }));
+        fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /urgent/i }));
         expect(setFilters).toHaveBeenLastCalledWith(expect.objectContaining({ labels: [] }));
     });
 
@@ -450,7 +450,7 @@ describe('SearchFilterBuilder', () => {
         }
         // The Space key fires p.onClick which calls openAdd → sets editingPill to 'type'
         // The type picker menu should now be open (contains "Task" menuitem)
-        expect(screen.getByRole('menuitem', { name: /^Task/ })).toBeInTheDocument();
+        expect(screen.getByRole('menuitemcheckbox', { name: /^Task/ })).toBeInTheDocument();
     });
 
     it('non-Enter key on Add Filter button is a no-op (L353 else branch)', () => {

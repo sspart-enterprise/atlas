@@ -121,7 +121,7 @@ describe('Tasks page', () => {
         // the "any" option populated.
         await screen.findByText('Refunds automation');
         fireEvent.click(screen.getByText('By project:'));
-        const items = await screen.findAllByRole('menuitem');
+        const items = await screen.findAllByRole('menuitemradio');
         // Just exercise the onClick callback by clicking the first option
         // (which is the "any" option) — guarantees onChange(null) fires.
         if (items[0]) fireEvent.click(items[0]);
@@ -132,7 +132,7 @@ describe('Tasks page', () => {
         renderWithProviders(<Tasks />, { initialEntries: ['/tasks'] });
         await screen.findByText('All');
         fireEvent.click(screen.getByText('Status:'));
-        const items = await screen.findAllByRole('menuitem');
+        const items = await screen.findAllByRole('menuitemradio');
         const ready = items.find((el) => el.textContent?.includes('Ready'));
         expect(ready).toBeTruthy();
         if (ready) fireEvent.click(ready);
@@ -408,7 +408,7 @@ describe('Tasks page', () => {
         const projectChip = screen.queryByText('By project:');
         if (projectChip) {
             fireEvent.click(projectChip);
-            const menuItems = await screen.findAllByRole('menuitem');
+            const menuItems = await screen.findAllByRole('menuitemradio');
             // The second item should be the actual project (first is "any")
             if (menuItems.length >= 2 && menuItems[1]) {
                 fireEvent.click(menuItems[1]);

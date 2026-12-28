@@ -1,10 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
-import Popover from '@mui/material/Popover';
-import List from '@mui/material/List';
-import ListItemButton from '@mui/material/ListItemButton';
-import ListItemIcon from '@mui/material/ListItemIcon';
-import ListItemText from '@mui/material/ListItemText';
 import Typography from '@mui/material/Typography';
 import type { api, FsListResponse } from '../api/api.js';
 import { COLOR } from '../theme/colors.js';
@@ -15,6 +10,8 @@ import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartSpinner, SspartTooltip } from '@sspart/ui/feedback';
 import { SspartTextField } from '@sspart/ui/inputs';
+import { SspartPopover } from '@sspart/ui/overlays';
+import { SspartListRow } from '@sspart/ui/list-row';
 
 type StatStatus = 'idle' | 'checking' | 'exists' | 'missing' | 'not_a_directory';
 
@@ -212,8 +209,6 @@ export function FolderPicker(props: Props) {
         return null;
     })();
 
-    const open = anchorEl !== null;
-
     return (
         <Box
             sx={{
@@ -246,24 +241,13 @@ export function FolderPicker(props: Props) {
                 </SspartButton>
             )}
             {fs && (
-                <Popover
-                    open={open}
+                <SspartPopover
+                    align="right"
+                    width={460}
+                    flush
+                    label="Choose a folder"
                     anchorEl={anchorEl}
                     onClose={handleClose}
-                    anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                    transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-                    slotProps={{
-                        paper: {
-                            sx: {
-                                width: 460,
-                                maxHeight: 480,
-                                display: 'flex',
-                                flexDirection: 'column',
-                                mt: 0.5,
-                                border: `1px solid ${COLOR.border.base}`,
-                            },
-                        },
-                    }}
                 >
                     <Box
                         sx={{
@@ -304,7 +288,7 @@ export function FolderPicker(props: Props) {
                         </Typography>
                     </Box>
 
-                    <Box sx={{ flex: 1, overflow: 'auto', minHeight: 200 }}>
+                    <Box sx={{ flex: 1, overflow: 'auto', minHeight: 200, maxHeight: 380 }}>
                         {listLoading ? (
                             <Box
                                 sx={{
@@ -342,48 +326,18 @@ export function FolderPicker(props: Props) {
                                 No subfolders here.
                             </Box>
                         ) : (
-                            <List dense disablePadding>
+                            <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
                                 {listing?.entries.map((entry) => (
-                                    <ListItemButton
-                                        key={entry.name}
-                                        onClick={() => void descendInto(entry.name)}
-                                        sx={{
-                                            py: 0.375,
-                                            '&:hover': { bgcolor: COLOR.neutral.bg },
-                                        }}
-                                    >
-                                        <ListItemIcon sx={{ minWidth: 32 }}>
-                                            {listing.path === '' ? (
-                                                <SspartIcon
-                                                    name='database'
-                                                    size={18}
-                                                    style={{
-                                                        color: COLOR.text.secondary
-                                                    }} />
-                                            ) : (
-                                                <SspartIcon
-                                                    name='folder'
-                                                    size={18}
-                                                    style={{
-                                                        color: COLOR.brand.fg
-                                                    }} />
-                                            )}
-                                        </ListItemIcon>
-                                        <ListItemText
-                                            primary={entry.name}
-                                            slotProps={{
-                                                primary: {
-                                                    sx: {
-                                                        fontFamily: MONO,
-                                                        fontSize: 13,
-                                                        color: COLOR.text.primary,
-                                                    },
-                                                },
-                                            }}
+                                    <li key={entry.name}>
+                                        <SspartListRow
+                                            density="compact"
+                                            title={entry.name}
+                                            icon={listing.path === '' ? 'database' : 'folder'}
+                                            onClick={() => void descendInto(entry.name)}
                                         />
-                                    </ListItemButton>
+                                    </li>
                                 ))}
-                            </List>
+                            </Box>
                         )}
                     </Box>
 
@@ -408,7 +362,7 @@ export function FolderPicker(props: Props) {
                             Use this folder
                         </SspartButton>
                     </Box>
-                </Popover>
+                </SspartPopover>
             )}
         </Box>
     );

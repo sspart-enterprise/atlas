@@ -7,7 +7,6 @@ import { renderWithProviders } from '../test-utils/renderWithProviders.js';
 import { makeAgent } from '../test-utils/factories.js';
 import { AssigneePickerPopover } from './AssigneePickerPopover.js';
 import { makeUser } from '../test-utils/factories.js';
-import { iconsNamed } from '../test-utils/icons.js';
 
 const BASE = 'http://localhost:3000/api';
 
@@ -52,7 +51,7 @@ describe('AssigneePickerPopover', () => {
         );
         await waitFor(
             () => {
-                const items = screen.queryAllByRole('menuitem');
+                const items = screen.queryAllByRole('menuitemradio');
                 expect(items.length).toBeGreaterThan(0);
                 expect(items.some((el) => el.textContent?.includes('Owner'))).toBe(true);
             },
@@ -77,14 +76,14 @@ describe('AssigneePickerPopover', () => {
         );
         await waitFor(
             () => {
-                const items = screen.queryAllByRole('menuitem');
+                const items = screen.queryAllByRole('menuitemradio');
                 expect(items.some((el) => el.textContent?.includes('Coder'))).toBe(true);
             },
             { timeout: 5000 }
         );
     });
 
-    it('assigneeAgentId === null — check icon shown on Owner row', async () => {
+    it('assigneeAgentId === null — the Owner row is checked', async () => {
         server.use(...defaultHandlers);
         const anchor = makeAnchor();
         renderWithProviders(
@@ -98,17 +97,17 @@ describe('AssigneePickerPopover', () => {
         );
         await waitFor(
             () => {
-                const items = screen.queryAllByRole('menuitem');
+                const items = screen.queryAllByRole('menuitemradio');
                 expect(items.length).toBeGreaterThan(0);
             },
             { timeout: 5000 }
         );
-        // The Owner row has the check span when assigneeAgentId is null
-        const checkSpans = iconsNamed('check');
-        expect(checkSpans.length).toBeGreaterThan(0);
+        expect(
+            screen.getAllByRole('menuitemradio', { checked: true }).map((el) => el.textContent)
+        ).toEqual([expect.stringMatching(/Owner$/)]);
     });
 
-    it('assigneeAgentId === agent id — check icon shown on that agent row', async () => {
+    it('assigneeAgentId === agent id — only the row of that agent is checked', async () => {
         server.use(
             http.get(`${BASE}/agents`, () => HttpResponse.json([ACTIVE_AGENT])),
             ...defaultHandlers
@@ -125,14 +124,14 @@ describe('AssigneePickerPopover', () => {
         );
         await waitFor(
             () => {
-                const items = screen.queryAllByRole('menuitem');
+                const items = screen.queryAllByRole('menuitemradio');
                 expect(items.some((el) => el.textContent?.includes('Coder'))).toBe(true);
             },
             { timeout: 5000 }
         );
-        const checkSpans = iconsNamed('check');
-        // Only one check icon (on the Coder row), not on the Owner row
-        expect(checkSpans.length).toBe(1);
+        expect(
+            screen.getAllByRole('menuitemradio', { checked: true }).map((el) => el.textContent)
+        ).toEqual([expect.stringContaining('Coder')]);
     });
 
     it('onAssign(null) called when clicking Owner row', async () => {
@@ -151,13 +150,13 @@ describe('AssigneePickerPopover', () => {
         );
         await waitFor(
             () => {
-                const items = screen.queryAllByRole('menuitem');
+                const items = screen.queryAllByRole('menuitemradio');
                 expect(items.some((el) => el.textContent?.includes('Owner'))).toBe(true);
             },
             { timeout: 5000 }
         );
         const ownerItem = screen
-            .getAllByRole('menuitem')
+            .getAllByRole('menuitemradio')
             .find((el) => el.textContent?.includes('Owner'))!;
         fireEvent.click(ownerItem);
         expect(onAssign).toHaveBeenCalledWith(null);
@@ -183,13 +182,13 @@ describe('AssigneePickerPopover', () => {
         );
         await waitFor(
             () => {
-                const items = screen.queryAllByRole('menuitem');
+                const items = screen.queryAllByRole('menuitemradio');
                 expect(items.some((el) => el.textContent?.includes('Coder'))).toBe(true);
             },
             { timeout: 5000 }
         );
         const coderItem = screen
-            .getAllByRole('menuitem')
+            .getAllByRole('menuitemradio')
             .find((el) => el.textContent?.includes('Coder'))!;
         fireEvent.click(coderItem);
         expect(onAssign).toHaveBeenCalledWith('agent-coder');
@@ -218,12 +217,12 @@ describe('AssigneePickerPopover', () => {
         );
         await waitFor(
             () => {
-                const items = screen.queryAllByRole('menuitem');
+                const items = screen.queryAllByRole('menuitemradio');
                 expect(items.length).toBeGreaterThan(0);
             },
             { timeout: 5000 }
         );
-        const items = screen.getAllByRole('menuitem');
+        const items = screen.getAllByRole('menuitemradio');
         expect(items.some((el) => el.textContent?.includes('InactiveBot'))).toBe(false);
     });
 
@@ -249,7 +248,7 @@ describe('AssigneePickerPopover', () => {
         );
         expect(await screen.findByText('Suggested')).toBeInTheDocument();
         await waitFor(() => {
-            const names = screen.getAllByRole('menuitem').map((el) => el.textContent ?? '');
+            const names = screen.getAllByRole('menuitemradio').map((el) => el.textContent ?? '');
             expect(names[0]).toContain('PoBot');
             expect(names[1]).toContain('Alex');
             expect(names[2]).toContain('EngBot');

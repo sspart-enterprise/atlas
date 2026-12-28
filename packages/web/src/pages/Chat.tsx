@@ -2,9 +2,6 @@ import Link from '@mui/material/Link';
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import List from '@mui/material/List';
-import ListItemButton from '@mui/material/ListItemButton';
-import ListItemText from '@mui/material/ListItemText';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import type { IChatApproval, IChatAttachment, IChatMessage } from '@atlas/shared';
@@ -36,6 +33,7 @@ import { SspartAlert, SspartSpinner, SspartTooltip } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
 
 import { SspartTextField } from '@sspart/ui/inputs';
+import { SspartListRow } from '@sspart/ui/list-row';
 
 // Atlas Assistant (ADR 0050): talk to an AI that acts in Atlas with your
 // rights. The Telegram thread is the same conversation people have with their
@@ -479,41 +477,43 @@ export function Chat() {
                         minHeight: 420,
                     }}
                 >
-                    <List
-                        dense
-                        sx={{ overflowY: 'auto', maxHeight: { xs: 160, md: 'none' } }}
+                    <Box
+                        component="ul"
                         aria-label="Chats"
+                        sx={{
+                            listStyle: 'none',
+                            m: 0,
+                            p: 0,
+                            overflowY: 'auto',
+                            maxHeight: { xs: 160, md: 'none' },
+                        }}
                     >
                         {conversations.map((c) => (
-                            <ListItemButton
-                                key={c.id}
-                                selected={c.id === active}
-                                onClick={() => setSelected(c.id)}
-                                sx={{ borderRadius: 1 }}
-                            >
-                                <ListItemText
-                                    primary={c.title}
-                                    secondary={
-                                        c.source === 'web'
-                                            ? new Date(c.updated_at).toLocaleDateString()
-                                            : SOURCE_LABEL[c.source]
-                                    }
-                                    slotProps={{ primary: { noWrap: true } }}
-                                />
+                            <Box component="li" key={c.id} sx={{ display: 'flex', alignItems: 'center' }}>
+                                <Box sx={{ flex: 1, minWidth: 0 }}>
+                                    <SspartListRow
+                                        density="compact"
+                                        title={c.title}
+                                        subtitle={
+                                            c.source === 'web'
+                                                ? new Date(c.updated_at).toLocaleDateString()
+                                                : SOURCE_LABEL[c.source]
+                                        }
+                                        selected={c.id === active}
+                                        onClick={() => setSelected(c.id)}
+                                    />
+                                </Box>
                                 {c.source === 'web' && (
                                     <SspartIconButton
-                                            icon='trash'
-                                            label={`Delete ${c.title}`}
-                                            tooltip={false}
-                                            size="small"
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                setDeleting({ id: c.id, title: c.title });
-                                            }} />
+                                        icon="trash"
+                                        label={`Delete ${c.title}`}
+                                        size="small"
+                                        onClick={() => setDeleting({ id: c.id, title: c.title })}
+                                    />
                                 )}
-                            </ListItemButton>
+                            </Box>
                         ))}
-                    </List>
+                    </Box>
                     <Box
                         sx={{
                             border: 1,

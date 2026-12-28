@@ -1,14 +1,13 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
-import Menu from '@mui/material/Menu';
-import MenuItem from '@mui/material/MenuItem';
 import { COLOR } from '../theme/colors.js';
 
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartTextField } from '@sspart/ui/inputs';
+import { SspartMenu } from '@sspart/ui/overlays';
 
 // ── Pill-style primary filter ─────────────────────────────────────────────
 
@@ -116,12 +115,10 @@ export function DropdownChip<T extends string | null>({
     return (
         <>
             <Box
-                role="button"
-                tabIndex={0}
-                onClick={(e) => setAnchor(e.currentTarget)}
-                onKeyDown={(e) => {
-                    if (e.key === 'Enter') setAnchor(e.currentTarget as HTMLElement);
-                }}
+                component="button"
+                type="button"
+                aria-haspopup="menu"
+                onClick={(e: MouseEvent<HTMLElement>) => setAnchor(e.currentTarget)}
                 sx={{
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -155,45 +152,16 @@ export function DropdownChip<T extends string | null>({
                         color: COLOR.text.secondary
                     }} />
             </Box>
-            <Menu
+            <SspartMenu
+                align="left"
                 anchorEl={anchor}
-                open={Boolean(anchor)}
                 onClose={() => setAnchor(null)}
-                slotProps={{
-                    paper: {
-                        sx: {
-                            borderRadius: '10px',
-                            border: `1px solid ${COLOR.border.base}`,
-                            minWidth: 180,
-                        },
-                    },
-                }}
-            >
-                {options.map((o) => (
-                    <MenuItem
-                        key={String(o.value)}
-                        onClick={() => {
-                            onChange(o.value);
-                            setAnchor(null);
-                        }}
-                        sx={{ fontSize: 13, py: 0.625 }}
-                    >
-                        {o.label}
-                        {o.value === value && (
-                            <Box
-                                component="span"
-                                aria-hidden="true"
-                                sx={{
-                                    display: 'inline-flex',
-                                    color: COLOR.brand.fg,
-                                    ml: 'auto'
-                                }}>
-                                <SspartIcon name='check' size={16} />
-                            </Box>
-                        )}
-                    </MenuItem>
-                ))}
-            </Menu>
+                items={options.map((o) => ({
+                    label: o.label,
+                    selected: o.value === value,
+                    onClick: () => onChange(o.value),
+                }))}
+            />
         </>
     );
 }

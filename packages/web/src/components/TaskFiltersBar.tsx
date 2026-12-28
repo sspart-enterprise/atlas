@@ -1,15 +1,9 @@
 import { useEffect, useRef } from 'react';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
-import Menu from '@mui/material/Menu';
-import MenuItem from '@mui/material/MenuItem';
-import { useState } from 'react';
 import { COLOR } from '../theme/colors.js';
-import { FilterPill } from './filterPrimitives.js';
+import { DropdownChip, FilterPill } from './filterPrimitives.js';
 import type { IProject } from '@atlas/shared';
 
-import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartTextField } from '@sspart/ui/inputs';
 
@@ -48,100 +42,6 @@ const PRIMARY_CHIPS: ChipDef[] = [
     { key: 'mine', label: 'Assigned to me' },
     { key: 'ai', label: 'Assigned to AI' },
 ];
-
-function DropdownChip({
-    label,
-    value,
-    options,
-    onChange,
-}: {
-    label: string;
-    value: string | null;
-    options: Array<{ value: string | null; label: string }>;
-    onChange: (v: string | null) => void;
-}) {
-    const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-    const current = options.find((o) => o.value === value) ?? options[0];
-    return (
-        <>
-            <ButtonBase
-                aria-haspopup="menu"
-                onClick={(e) => setAnchor(e.currentTarget)}
-                sx={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 0.5,
-                    padding: '4px 10px 4px 12px',
-                    borderRadius: '9999px',
-                    cursor: 'pointer',
-                    userSelect: 'none',
-                    transition: 'all 150ms ease',
-                    fontSize: 13,
-                    fontWeight: 500,
-                    bgcolor: COLOR.bg.elevated,
-                    color: COLOR.text.primary,
-                    border: `1px solid ${COLOR.border.base}`,
-                    '&:hover, &.Mui-focusVisible': { bgcolor: COLOR.neutral.bg },
-                }}
-            >
-                <Typography component="span" sx={{ fontSize: 13, color: COLOR.text.secondary }}>
-                    {label}:
-                </Typography>
-                <Typography
-                    component="span"
-                    sx={{ fontSize: 13, color: COLOR.text.primary, fontWeight: 500 }}
-                >
-                    {current?.label ?? 'Any'}
-                </Typography>
-                <SspartIcon
-                    name='down'
-                    size={16}
-                    style={{
-                        color: COLOR.text.secondary
-                    }} />
-            </ButtonBase>
-            <Menu
-                anchorEl={anchor}
-                open={Boolean(anchor)}
-                onClose={() => setAnchor(null)}
-                slotProps={{
-                    paper: {
-                        sx: {
-                            borderRadius: '10px',
-                            border: `1px solid ${COLOR.border.base}`,
-                            minWidth: 180,
-                        },
-                    },
-                }}
-            >
-                {options.map((o) => (
-                    <MenuItem
-                        key={String(o.value)}
-                        onClick={() => {
-                            onChange(o.value);
-                            setAnchor(null);
-                        }}
-                        sx={{ fontSize: 13, py: 0.625 }}
-                    >
-                        {o.label}
-                        {o.value === value && (
-                            <Box
-                                component="span"
-                                aria-hidden="true"
-                                sx={{
-                                    display: 'inline-flex',
-                                    color: COLOR.brand.fg,
-                                    ml: 'auto'
-                                }}>
-                                <SspartIcon name='check' size={16} />
-                            </Box>
-                        )}
-                    </MenuItem>
-                ))}
-            </Menu>
-        </>
-    );
-}
 
 export function TaskFiltersBar(props: Props) {
     const {

@@ -1,7 +1,3 @@
-import Menu from '@mui/material/Menu';
-import MenuItem from '@mui/material/MenuItem';
-import Divider from '@mui/material/Divider';
-import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
 import {
     ISSUE_STATUSES,
@@ -13,7 +9,7 @@ import {
 import { STATUS_PALETTE } from '../theme/tokens.js';
 import { COLOR } from '../theme/colors.js';
 
-import { SspartIcon } from '@sspart/ui/icon';
+import { SspartMenu } from '@sspart/ui/overlays';
 
 interface Props {
     anchorEl: HTMLElement | null;
@@ -44,39 +40,6 @@ function StatusDot({ status }: { status: IssueStatus }) {
     );
 }
 
-function StatusRow({
-    status,
-    isCurrent,
-    onClick,
-}: {
-    status: IssueStatus;
-    isCurrent: boolean;
-    onClick: () => void;
-}) {
-    return (
-        <MenuItem
-            onClick={onClick}
-            sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 0.75,
-                py: 0.5,
-                fontSize: 13,
-                color: COLOR.text.primary,
-            }}
-        >
-            <StatusDot status={status} />
-            <Box sx={{ flex: 1 }}>{STATUS_LABELS[status]}</Box>
-            {isCurrent && <SspartIcon
-                name='check'
-                size={16}
-                style={{
-                    color: COLOR.brand.fg
-                }} />}
-        </MenuItem>
-    );
-}
-
 export function StatusPickerPopover({
     anchorEl,
     open,
@@ -93,75 +56,26 @@ export function StatusPickerPopover({
         (s) => s !== current && !validNext.includes(s)
     ) as IssueStatus[];
 
-    return (
-        <Menu
-            anchorEl={anchorEl}
-            open={open}
-            onClose={onClose}
-            anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-            transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-            slotProps={{
-                paper: {
-                    sx: {
-                        background: COLOR.bg.elevated,
-                        border: `1px solid ${COLOR.border.base}`,
-                        borderRadius: '10px',
-                        boxShadow: '0 12px 32px rgba(0,0,14,.12)',
-                        minWidth: 240,
-                        mt: 0.5,
-                    },
-                },
-            }}
-        >
-            <Typography
-                sx={{
-                    fontSize: 10,
-                    fontWeight: 600,
-                    color: COLOR.text.secondary,
-                    px: 1,
-                    py: 0.5
-                }}
-            >
-                Move to
-            </Typography>
-            <StatusRow status={current} isCurrent onClick={onClose} />
-            {validNext.map((s) => (
-                <StatusRow
-                    key={s}
-                    status={s}
-                    isCurrent={false}
-                    onClick={() => {
-                        onPick(s, false);
-                        onClose();
-                    }}
-                />
-            ))}
+    const item = (s: IssueStatus) => ({
+        label: STATUS_LABELS[s],
+        icon: <StatusDot status={s} />,
+        selected: s === current,
+    });
 
-            {overrideOnly.length > 0 && <Divider sx={{ my: 0.25 }} />}
-            {overrideOnly.length > 0 && (
-                <Typography
-                    sx={{
-                        fontSize: 10,
-                        fontWeight: 600,
-                        color: COLOR.text.secondary,
-                        px: 1,
-                        py: 0.5
-                    }}
-                >
-                    Override
-                </Typography>
-            )}
-            {overrideOnly.map((s) => (
-                <StatusRow
-                    key={s}
-                    status={s}
-                    isCurrent={false}
-                    onClick={() => {
-                        onPick(s, true);
-                        onClose();
-                    }}
-                />
-            ))}
-        </Menu>
+    return (
+        <SspartMenu
+            align="left"
+            anchorEl={open ? anchorEl : null}
+            onClose={onClose}
+            items={[
+                { ...item(current), heading: 'Move to' },
+                ...validNext.map((s) => ({ ...item(s), onClick: () => onPick(s, false) })),
+                ...overrideOnly.map((s, i) => ({
+                    ...item(s),
+                    ...(i === 0 && { heading: 'Override', divider: true }),
+                    onClick: () => onPick(s, true),
+                })),
+            ]}
+        />
     );
 }

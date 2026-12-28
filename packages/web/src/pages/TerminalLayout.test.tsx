@@ -525,7 +525,7 @@ describe('TerminalLayout', () => {
         expect(screen.getByText(/0 \/ 2 attached/i)).toBeInTheDocument();
     });
 
-    it('EmptyPane close() via Cancel menu item resets anchor', async () => {
+    it('Escape closes the Connect menu', async () => {
         renderWithProviders(<TerminalLayout />, { initialEntries: ['/terminal/layout'] });
         await waitFor(() => screen.getByText(/Empty pane/i));
 
@@ -533,9 +533,7 @@ describe('TerminalLayout', () => {
         fireEvent.click(screen.getByRole('button', { name: /Connect/i }));
         await waitFor(() => expect(screen.getByText(/Start new session/i)).toBeInTheDocument());
 
-        // Click the "Cancel" menu item — this calls close() which sets anchor to null
-        const cancelItem = screen.getByText('Cancel');
-        fireEvent.click(cancelItem);
+        fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
 
         // Menu should be closed (Start new session no longer visible)
         await waitFor(() =>
@@ -798,7 +796,7 @@ describe('TerminalLayout', () => {
         await waitFor(
             () => {
                 const menu = document.querySelector('[role="menu"]') as HTMLElement | null;
-                expect(menu && within(menu).queryByText('Taken Session')).toBeTruthy();
+                expect(menu && within(menu).queryByText(/^Taken Session/)).toBeTruthy();
             },
             { timeout: 15000 }
         );

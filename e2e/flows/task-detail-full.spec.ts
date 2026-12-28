@@ -85,7 +85,7 @@ for (const k of KINDS) {
         test('priority, labels and assignee persist', async ({ page, request }) => {
             await goto(page, k.path());
             await railRow(page, 'Priority').click();
-            await page.getByRole('menuitem', { name: 'Urgent' }).click();
+            await page.getByRole('menuitemradio', { name: 'Urgent' }).click();
             await expect(railRow(page, 'Priority')).toContainText('Urgent');
 
             await page.getByRole('button', { name: 'Add labels' }).click();
@@ -99,7 +99,7 @@ for (const k of KINDS) {
             await expect.poll(async () => (await apiGet<{ labels: string[] }>(request, k.api())).labels).toEqual(['backend', 'needs-review']);
 
             await railRow(page, 'Assignee').click();
-            await page.getByRole('menuitem', { name: new RegExp(agent.name) }).click();
+            await page.getByRole('menuitemradio', { name: new RegExp(agent.name) }).click();
             await expect.poll(async () => (await apiGet<{ assignee_agent_id: string | null }>(request, k.api())).assignee_agent_id).toBe(agent.id);
             await page.reload();
             await expect(railRow(page, 'Assignee')).toContainText(agent.name);
@@ -116,7 +116,7 @@ for (const k of KINDS) {
                 await railRow(page, 'Status').click();
                 const valid = getValidNextStatuses('task', from);
                 const rest = ISSUE_STATUSES.filter((s) => s !== from && !valid.includes(s));
-                await expect(page.getByRole('menuitem')).toHaveText([from, ...valid, ...rest].map((s) => new RegExp(`^${STATUS_LABELS[s]}`)));
+                await expect(page.getByRole('menuitemradio')).toHaveText([from, ...valid, ...rest].map((s) => new RegExp(`^${STATUS_LABELS[s]}`)));
                 await expect(page.getByRole('menu')).toContainText('Move to');
                 if (rest.length) await expect(page.getByRole('menu')).toContainText('Override');
                 await page.keyboard.press('Escape');
@@ -124,7 +124,7 @@ for (const k of KINDS) {
             sql(`UPDATE items SET status = 'draft' WHERE id = '${k.id()}'`);
             await goto(page, k.path());
             await railRow(page, 'Status').click();
-            await page.getByRole('menuitem', { name: 'Ready' }).click();
+            await page.getByRole('menuitemradio', { name: 'Ready' }).click();
             await expect(railRow(page, 'Status')).toContainText('Ready');
             expect(one(`SELECT status FROM items WHERE id = '${k.id()}'`)).toBe('ready');
         });
@@ -191,7 +191,7 @@ for (const k of KINDS) {
                 r.fulfill({ status: 409, json: { error: 'A workflow run is working on this item and owns its status and assignee.', kind: 'conflict' } }),
             );
             await railRow(page, 'Status').click();
-            await page.getByRole('menuitem').nth(1).click();
+            await page.getByRole('menuitemradio').nth(1).click();
             await expect(page.getByText(`Couldn't move ${k.id()}`)).toHaveCount(1);
             await expect(page.getByText('A workflow run is working on this item and owns its status and assignee.')).toBeVisible();
         });
@@ -229,7 +229,7 @@ test.describe('Task-only and sub-task-only', () => {
         await goto(page, `/tasks/${taskId}`);
         const res = page.waitForResponse((r) => r.url().includes(`/api/tasks/${taskId}/status`));
         await railRow(page, 'Status').click();
-        await page.getByRole('menuitem', { name: 'Done' }).first().click();
+        await page.getByRole('menuitemradio', { name: 'Done' }).first().click();
         expect((await res).status()).toBe(422);
         await expect(page.getByText('Cannot close — open children')).toBeVisible();
         await expect(page.getByText(/ are not done yet\.$/)).toBeVisible();

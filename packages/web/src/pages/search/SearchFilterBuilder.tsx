@@ -1,9 +1,6 @@
 import { useState, useRef } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Menu from '@mui/material/Menu';
-import MenuItem from '@mui/material/MenuItem';
-import Checkbox from '@mui/material/Checkbox';
 import type { IProject } from '@atlas/shared';
 import { COLOR } from '../../theme/colors.js';
 import {
@@ -15,6 +12,7 @@ import {
 } from './searchViewModel.js';
 
 import { SspartIcon } from '@sspart/ui/icon';
+import { SspartMenu, type SspartMenuItem } from '@sspart/ui/overlays';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -142,11 +140,6 @@ export function SearchFilterBuilder({
         else setAddAnchor(anchor);
     }
 
-    function closeAdd() {
-        setAddAnchor(null);
-        setEditingPill(null);
-    }
-
     function toggleType(t: SearchType) {
         const next = filters.types.includes(t)
             ? filters.types.filter((x) => x !== t)
@@ -156,17 +149,14 @@ export function SearchFilterBuilder({
 
     function setProject(id: string | null) {
         setFilters({ ...filters, projectIds: id ? [id] : [] });
-        closeAdd();
     }
 
     function setUpdated(u: UpdatedRange) {
         setFilters({ ...filters, updated: u });
-        closeAdd();
     }
 
     function setStatus(s: StatusFilter) {
         setFilters({ ...filters, status: s });
-        closeAdd();
     }
 
     function toggleLabel(label: string) {
@@ -243,6 +233,34 @@ export function SearchFilterBuilder({
             onRemove: () => setFilters({ ...filters, labels: [] }),
         });
     }
+
+    const pillItems: Record<AddOption['key'], SspartMenuItem[]> = {
+        type: TYPE_VALUES.map((t) => ({
+            label: TYPE_LABEL[t],
+            checked: filters.types.includes(t),
+            onClick: () => toggleType(t),
+        })),
+        project: [
+            { label: '(any project)', onClick: () => setProject(null) },
+            ...projects.map((p) => ({ label: p.name, onClick: () => setProject(p.id) })),
+        ],
+        updated: [
+            { label: '(any time)', onClick: () => setUpdated('any') },
+            ...UPDATED_OPTIONS.map((o) => ({ label: o.label, onClick: () => setUpdated(o.value) })),
+        ],
+        status: [
+            { label: '(any status)', onClick: () => setStatus('any') },
+            ...STATUS_OPTIONS.map((o) => ({ label: o.label, onClick: () => setStatus(o.value) })),
+        ],
+        labels:
+            availableLabels.length === 0
+                ? [{ label: 'No labels exist yet', disabled: true }]
+                : availableLabels.map((l) => ({
+                      label: l,
+                      checked: filters.labels.includes(l),
+                      onClick: () => toggleLabel(l),
+                  })),
+    };
 
     return (
         <Box
@@ -372,140 +390,24 @@ export function SearchFilterBuilder({
             </Box>
 
             {/* Add menu */}
-            <Menu
+            <SspartMenu
+                align="left"
                 anchorEl={addAnchor}
-                open={Boolean(addAnchor)}
-                onClose={closeAdd}
-                slotProps={{ paper: { sx: { minWidth: 200 } } }}
-            >
-                {ADD_OPTIONS.map((o) => (
-                    <MenuItem
-                        key={o.key}
-                        onClick={(e) => {
-                            setAddAnchor(null);
-                            setEditingPill({ key: o.key, anchor: e.currentTarget });
-                        }}
-                        sx={{ fontSize: 13 }}
-                    >
-                        {o.label}
-                    </MenuItem>
-                ))}
-            </Menu>
+                onClose={() => setAddAnchor(null)}
+                items={ADD_OPTIONS.map((o) => ({
+                    label: o.label,
+                    onClick: () => addAnchor && setEditingPill({ key: o.key, anchor: addAnchor }),
+                }))}
+            />
 
             {/* Edit pill menus */}
-            <Menu
-                anchorEl={editingPill?.anchor ?? null}
-                open={editingPill?.key === 'type'}
-                onClose={closeAdd}
-                slotProps={{ paper: { sx: { minWidth: 200 } } }}
-            >
-                {TYPE_VALUES.map((t) => (
-                    <MenuItem key={t} onClick={() => toggleType(t)} sx={{ fontSize: 13, gap: 0.5 }}>
-                        <Checkbox
-                            checked={filters.types.includes(t)}
-                            size="small"
-                            sx={{ p: 0.25 }}
-                        />
-                        {TYPE_LABEL[t]}
-                    </MenuItem>
-                ))}
-            </Menu>
 
-            <Menu
+            <SspartMenu
+                align="left"
                 anchorEl={editingPill?.anchor ?? null}
-                open={editingPill?.key === 'project'}
-                onClose={closeAdd}
-                slotProps={{ paper: { sx: { minWidth: 240, maxHeight: 320 } } }}
-            >
-                <MenuItem
-                    onClick={() => setProject(null)}
-                    sx={{ fontSize: 13, fontStyle: 'italic', color: COLOR.text.secondary }}
-                >
-                    (any project)
-                </MenuItem>
-                {projects.map((p) => (
-                    <MenuItem key={p.id} onClick={() => setProject(p.id)} sx={{ fontSize: 13 }}>
-                        {p.name}
-                    </MenuItem>
-                ))}
-            </Menu>
-
-            <Menu
-                anchorEl={editingPill?.anchor ?? null}
-                open={editingPill?.key === 'updated'}
-                onClose={closeAdd}
-                slotProps={{ paper: { sx: { minWidth: 220 } } }}
-            >
-                <MenuItem
-                    onClick={() => setUpdated('any')}
-                    sx={{ fontSize: 13, fontStyle: 'italic', color: COLOR.text.secondary }}
-                >
-                    (any time)
-                </MenuItem>
-                {UPDATED_OPTIONS.map((o) => (
-                    <MenuItem
-                        key={o.value}
-                        onClick={() => setUpdated(o.value)}
-                        sx={{ fontSize: 13 }}
-                    >
-                        {o.label}
-                    </MenuItem>
-                ))}
-            </Menu>
-
-            <Menu
-                anchorEl={editingPill?.anchor ?? null}
-                open={editingPill?.key === 'status'}
-                onClose={closeAdd}
-                slotProps={{ paper: { sx: { minWidth: 220 } } }}
-            >
-                <MenuItem
-                    onClick={() => setStatus('any')}
-                    sx={{ fontSize: 13, fontStyle: 'italic', color: COLOR.text.secondary }}
-                >
-                    (any status)
-                </MenuItem>
-                {STATUS_OPTIONS.map((o) => (
-                    <MenuItem
-                        key={o.value}
-                        onClick={() => setStatus(o.value)}
-                        sx={{ fontSize: 13 }}
-                    >
-                        {o.label}
-                    </MenuItem>
-                ))}
-            </Menu>
-
-            <Menu
-                anchorEl={editingPill?.anchor ?? null}
-                open={editingPill?.key === 'labels'}
-                onClose={closeAdd}
-                slotProps={{ paper: { sx: { minWidth: 220, maxHeight: 320 } } }}
-            >
-                {availableLabels.length === 0 ? (
-                    <MenuItem
-                        disabled
-                        sx={{ fontSize: 13, fontStyle: 'italic', color: COLOR.text.secondary }}
-                    >
-                        No labels exist yet
-                    </MenuItem>
-                ) : (
-                    availableLabels.map((l) => (
-                        <MenuItem
-                            key={l}
-                            onClick={() => toggleLabel(l)}
-                            sx={{ fontSize: 13, gap: 0.5 }}
-                        >
-                            <Checkbox
-                                checked={filters.labels.includes(l)}
-                                size="small"
-                                sx={{ p: 0.25 }}
-                            />
-                            {l}
-                        </MenuItem>
-                    ))
-                )}
-            </Menu>
+                onClose={() => setEditingPill(null)}
+                items={editingPill ? pillItems[editingPill.key] : []}
+            />
 
             {/* Status row — count summary for the current filters */}
             <Box

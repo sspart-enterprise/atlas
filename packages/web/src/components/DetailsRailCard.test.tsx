@@ -322,7 +322,7 @@ describe('DetailsRailCard', () => {
             const onStatusPick = vi.fn();
             renderRail(onStatusPick, [pr({ pr_state: 'open' })]);
             await user.click(screen.getByText('Status'));
-            await user.click(await screen.findByRole('menuitem', { name: 'Done' }));
+            await user.click(await screen.findByRole('menuitemradio', { name: 'Done' }));
             const dialog = await screen.findByRole('dialog');
             expect(refreshed).toBe(1);
             expect(within(dialog).getByText('Mark done anyway?')).toBeInTheDocument();
@@ -342,7 +342,7 @@ describe('DetailsRailCard', () => {
             const onStatusPick = vi.fn();
             renderRail(onStatusPick, [pr({ pr_state: null })]);
             await user.click(screen.getByText('Status'));
-            await user.click(await screen.findByRole('menuitem', { name: 'Done' }));
+            await user.click(await screen.findByRole('menuitemradio', { name: 'Done' }));
             await waitFor(() => expect(onStatusPick).toHaveBeenCalledWith('done', false));
             expect(screen.queryByText('Mark done anyway?')).not.toBeInTheDocument();
         });
@@ -453,7 +453,7 @@ describe('DetailsRailCard', () => {
         expect(screen.getByRole('button', { name: 'Copy path' })).toBeInTheDocument();
         screen.getByRole('button', { name: /^Status/ }).focus();
         await user.keyboard(' ');
-        expect(await screen.findByRole('menuitem', { name: 'In Progress' })).toBeInTheDocument();
+        expect(await screen.findByRole('menuitemradio', { name: 'In Progress' })).toBeInTheDocument();
     });
 });
 

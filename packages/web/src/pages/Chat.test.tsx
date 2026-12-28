@@ -130,7 +130,7 @@ describe('Chat — empty states', () => {
         await userEvent.click(buttons[buttons.length - 1] as HTMLElement);
         expect(await screen.findByText(/Ask for something in Atlas/)).toBeInTheDocument();
         const chats = screen.getByRole('list', { name: 'Chats' });
-        expect(within(chats).getByRole('button', { name: /^Fresh/ })).toHaveClass('Mui-selected');
+        expect(within(chats).getByRole('button', { name: /^Fresh/ })).toHaveAttribute('aria-current', 'true');
     });
 
     it('toasts when a chat cannot be started', async () => {

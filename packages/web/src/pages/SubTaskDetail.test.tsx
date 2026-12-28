@@ -213,11 +213,11 @@ describe('SubTaskDetail page', () => {
         renderPage('T76');
         await screen.findByText('Locked one');
         fireEvent.click(screen.getByRole('button', { name: /^Status/ }));
-        fireEvent.click(await screen.findByRole('menuitem', { name: 'In Progress' }));
+        fireEvent.click(await screen.findByRole('menuitemradio', { name: 'In Progress' }));
         await waitFor(() => expect(toasted()).toContainEqual({ message: "Couldn't move T76", detail: lock }));
 
         fireEvent.click(screen.getByRole('button', { name: /^Priority/ }));
-        fireEvent.click(await screen.findByRole('menuitem', { name: /High/ }));
+        fireEvent.click(await screen.findByRole('menuitemradio', { name: /High/ }));
         await waitFor(() => expect(toasted()).toContainEqual({ message: "Couldn't save T76", detail: 'Title too long' }));
 
         fireEvent.click(screen.getByRole('button', { name: 'Edit title' }));
@@ -522,7 +522,7 @@ describe('SubTaskDetail page', () => {
         fireEvent.click(statusLabel);
         // The picker is a Menu — wait for one of the validNext options.
         // From `ready` the next reachable status is `in_progress`.
-        const menuItems = await screen.findAllByRole('menuitem');
+        const menuItems = await screen.findAllByRole('menuitemradio');
         // Pick the first non-current row that surfaces an actionable status.
         // It's easier to filter by visible label text.
         const target = menuItems.find((el) => /in.progress/i.test(el.textContent ?? ''));

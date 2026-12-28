@@ -495,10 +495,11 @@ export function AnalyticsTask() {
                     }}
                 >
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                        <Typography id="analytics-task-rows-label" sx={{ fontSize: 12, color: COLOR.text.secondary }}>
+                        <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                             Rows per page
                         </Typography>
                         <SspartSelect
+                            aria-label="Rows per page"
                             value={limit}
                             onChange={(v) => {
                                 setLimit(Number(v));

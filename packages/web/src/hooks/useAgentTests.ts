@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '../api/api.js';
 import type { AgentTestExpectations, AgentTestItemTemplate, FleetWindowDays } from '../api/types.js';
@@ -31,12 +31,18 @@ export const HISTORY_BATCHES = 20;
  * Keyed on `nRuns` too: sampling multiplies the bill, and ADR 0023's "spend is
  * shown before it happens" is why this tab exists at all.
  */
+const costEstimate = (agentId: string, nRuns: number) => ({
+    queryKey: ['agent-cost-estimate', agentId, nRuns],
+    queryFn: () => api.agentTests.costEstimate(agentId, nRuns),
+    enabled: Boolean(agentId),
+});
+
 export function useAgentCostEstimate(agentId: string, nRuns = 1) {
-    return useQuery({
-        queryKey: ['agent-cost-estimate', agentId, nRuns],
-        queryFn: () => api.agentTests.costEstimate(agentId, nRuns),
-        enabled: Boolean(agentId),
-    });
+    return useQuery(costEstimate(agentId, nRuns));
+}
+
+export function useAgentCostEstimates(agentId: string, nRuns: readonly number[]) {
+    return useQueries({ queries: nRuns.map((n) => costEstimate(agentId, n)) });
 }
 
 /**

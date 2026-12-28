@@ -14,6 +14,8 @@ interface Props {
     size?: 'sm' | 'md';
 }
 
+export const priorityLabel = (p: IssuePriority) => PRIORITY_CONFIG[p].label;
+
 export function PriorityChip({ priority, size = 'sm' }: Props) {
     const cfg = PRIORITY_CONFIG[priority] ?? PRIORITY_CONFIG.normal;
     return (

@@ -536,14 +536,14 @@ test.describe('task and sub-task detail', () => {
         await expect(toast(page, 'PR link added')).toBeVisible({ timeout: 15_000 });
         const status = page.getByRole('button', { name: /^Status/ });
         await status.click();
-        await page.getByRole('menuitem', { name: /^Done/ }).first().click();
+        await page.getByRole('menuitemradio', { name: /^Done/ }).first().click();
         const guard = page.getByRole('dialog').filter({ hasText: 'Mark done anyway?' });
         await expect(guard).toContainText("These pull requests aren't merged yet:");
         await expect(guard).toContainText('#9');
         await guard.getByRole('button', { name: 'Cancel' }).click();
         expect(one(`SELECT status FROM items WHERE id = '${t.id}'`)).toBe('in_review');
         await status.click();
-        await page.getByRole('menuitem', { name: /^Done/ }).first().click();
+        await page.getByRole('menuitemradio', { name: /^Done/ }).first().click();
         await guard.getByRole('button', { name: 'Mark done' }).click();
         await expect.poll(() => one(`SELECT status FROM items WHERE id = '${t.id}'`)).toBe('done');
     });

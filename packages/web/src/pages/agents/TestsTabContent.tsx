@@ -1,13 +1,11 @@
 import { memo, useCallback, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import MenuItem from '@mui/material/MenuItem';
-import Menu from '@mui/material/Menu';
-import Divider from '@mui/material/Divider';
 import type { IAgent } from '@atlas/shared';
 import {
     HISTORY_BATCHES,
     useAgentCostEstimate,
+    useAgentCostEstimates,
     useAgentQualification,
     useAgentTestBatches,
     useAgentTests,
@@ -43,6 +41,7 @@ import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 import { SspartSkeleton } from '@sspart/ui/loading';
 
 import { SspartSelect } from '@sspart/ui/inputs';
+import { SspartMenu, type SspartMenuItem } from '@sspart/ui/overlays';
 
 // Agent tests (ADR 0023).
 //
@@ -377,13 +376,36 @@ const PROVENANCE: Record<string, string> = {
 };
 
 /** "Run 5× · ~$1.20" — the TOTAL, fetched only while the menu is open. */
-function RunSamplesItem({ agentId, n, onRun }: { agentId: string; n: number; onRun: (n: number) => void }) {
-    const { data: estimate } = useAgentCostEstimate(agentId, n);
+/** Mounted while open, so the run estimates are only asked for then. */
+function TestMenu({
+    agentId,
+    anchorEl,
+    onClose,
+    onRun,
+    items,
+}: {
+    agentId: string;
+    anchorEl: HTMLElement | null;
+    onClose: () => void;
+    onRun: (n: number) => void;
+    items: SspartMenuItem[];
+}) {
+    const estimates = useAgentCostEstimates(agentId, SAMPLE_CHOICES);
     return (
-        <MenuItem onClick={() => onRun(n)}>
-            Run {n}×
-            {estimate?.estimated_total_usd != null ? ` · ~${formatCostUsd(estimate.estimated_total_usd)}` : ''}
-        </MenuItem>
+        <SspartMenu
+            anchorEl={anchorEl}
+            onClose={onClose}
+            items={[
+                ...SAMPLE_CHOICES.map((n, i) => {
+                    const usd = estimates[i]?.data?.estimated_total_usd;
+                    return {
+                        label: usd != null ? `Run ${n}× · ~${formatCostUsd(usd)}` : `Run ${n}×`,
+                        onClick: () => onRun(n),
+                    };
+                }),
+                ...items,
+            ]}
+        />
     );
 }
 
@@ -551,44 +573,21 @@ const TestRow = memo(function TestRow({ test, agentId, projectId, repoId, proven
                 </Box>
             </Box>
             {menuOpen && (
-                <Menu
+                <TestMenu
+                    agentId={agentId}
                     anchorEl={menuAnchor.current}
-                    open
                     onClose={() => setMenuOpen(false)}
-                    onClick={(e) => e.stopPropagation()}
-                    anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                    transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-                >
-                    {SAMPLE_CHOICES.map((n) => (
-                        <RunSamplesItem key={n} agentId={agentId} n={n} onRun={run} />
-                    ))}
-                    <Divider />
-                    <MenuItem
-                        onClick={() => {
-                            setMenuOpen(false);
-                            setOpen((v) => !v);
-                        }}
-                    >
-                        {open ? 'Hide history' : 'History'}
-                    </MenuItem>
-                    <MenuItem
-                        onClick={() => {
-                            setMenuOpen(false);
-                            onEdit(test);
-                        }}
-                    >
-                        Edit
-                    </MenuItem>
-                    <MenuItem
-                        onClick={() => {
-                            setMenuOpen(false);
-                            removeTest.mutate(test.id);
-                        }}
-                        sx={{ color: COLOR.error.text }}
-                    >
-                        Delete
-                    </MenuItem>
-                </Menu>
+                    onRun={run}
+                    items={[
+                        {
+                            label: open ? 'Hide history' : 'History',
+                            divider: true,
+                            onClick: () => setOpen((v) => !v),
+                        },
+                        { label: 'Edit', onClick: () => onEdit(test) },
+                        { label: 'Delete', tone: 'error', onClick: () => removeTest.mutate(test.id) },
+                    ]}
+                />
             )}
             {open && (
                 <Box sx={{ pl: '21px', pb: 0.75 }}>

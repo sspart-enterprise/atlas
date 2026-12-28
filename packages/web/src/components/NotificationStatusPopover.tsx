@@ -1,4 +1,3 @@
-import Popover from '@mui/material/Popover';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
@@ -7,6 +6,7 @@ import { useSidenavCounts } from '../hooks/useSidenavCounts.js';
 import { COLOR } from '../theme/colors.js';
 import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
+import { SspartPopover } from '@sspart/ui/overlays';
 
 interface INotificationStatusPopoverProps {
     anchorEl: HTMLElement | null;
@@ -23,28 +23,12 @@ export function NotificationStatusPopover({ anchorEl, open, onClose }: INotifica
     const endpoint = prefs?.notify_endpoint_label ?? null;
 
     return (
-        <Popover
-            open={open}
-            anchorEl={anchorEl}
+        <SspartPopover
+            label="Notifications status"
+            align="right"
+            width={300}
+            anchorEl={open ? anchorEl : null}
             onClose={onClose}
-            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-            transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-            disableRestoreFocus
-            slotProps={{
-                paper: {
-                    role: 'dialog',
-                    'aria-label': 'Notifications status',
-                    sx: {
-                        mt: 0.5,
-                        bgcolor: 'background.paper',
-                        borderRadius: '8px',
-                        boxShadow: COLOR.shadow.xl,
-                        width: 300,
-                        maxWidth: 'calc(100vw - 32px)',
-                        p: 2,
-                    },
-                },
-            }}
         >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 <SspartIcon
@@ -100,6 +84,6 @@ export function NotificationStatusPopover({ anchorEl, open, onClose }: INotifica
                     Preferences
                 </SspartButton>
             </Box>
-        </Popover>
+        </SspartPopover>
     );
 }

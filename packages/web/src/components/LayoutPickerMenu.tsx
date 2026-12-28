@@ -9,11 +9,11 @@ import {
 } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import Popover from '@mui/material/Popover';
 import Typography from '@mui/material/Typography';
 import { COLOR } from '../theme/colors.js';
 import { SspartIconButton } from '@sspart/ui/button';
 import { SspartTooltip } from '@sspart/ui/feedback';
+import { SspartPopover } from '@sspart/ui/overlays';
 
 export type LayoutKind = 'single' | 'h2' | 'v2' | 'h3-top' | 'h3-bottom' | 'v3' | 'h3' | 'grid2x2';
 
@@ -303,37 +303,19 @@ export function LayoutPickerMenu({ value, onChange }: LayoutPickerMenuProps) {
                 onClick={(e) => setAnchor(e.currentTarget)}
                 aria-haspopup="menu"
                 aria-expanded={open} />
-            <Popover
-                open={open}
+            <SspartPopover
+                align="right"
+                width="auto"
+                flush
                 anchorEl={anchor}
                 onClose={() => setAnchor(null)}
-                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-                // `disableAutoFocus` prevents MUI's Modal from firing its
-                // own initial-focus flow (which lands on the Paper
-                // container and races with our own placement). We call
-                // focus() ourselves in the TransitionProps.onEntered
-                // hook below AFTER the Grow-in animation completes —
-                // guaranteed to land on the selected menuitem.
-                disableAutoFocus
-                slotProps={{
-                    paper: {
-                        sx: {
-                            borderRadius: '10px',
-                            border: `1px solid ${COLOR.border.base}`,
-                            p: 0.5,
-                            mt: 0.25,
-                        },
-                    },
-
-                    transition: { onEntered: focusSelectedOnOpen },
-                }}
+                onOpened={focusSelectedOnOpen}
             >
                 <Box
                     role="menu"
                     aria-label="Pane layout"
                     onKeyDown={onKeyDown}
-                    sx={{ display: 'flex', flexDirection: 'column', gap: 0.375, outline: 'none' }}
+                    sx={{ display: 'flex', flexDirection: 'column', gap: 0.375, p: 0.5, outline: 'none' }}
                 >
                     {groupedRows.map(({ paneCount, kinds, startIndex }) => (
                         <Box
@@ -404,7 +386,7 @@ export function LayoutPickerMenu({ value, onChange }: LayoutPickerMenuProps) {
                         </Box>
                     ))}
                 </Box>
-            </Popover>
+            </SspartPopover>
         </>
     );
 }

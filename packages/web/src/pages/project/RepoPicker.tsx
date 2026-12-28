@@ -2,10 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Link from '@mui/material/Link';
-import List from '@mui/material/List';
-import ListItemButton from '@mui/material/ListItemButton';
-import ListItemText from '@mui/material/ListItemText';
-import Collapse from '@mui/material/Collapse';
 import type { IRepoListing } from '@atlas/shared';
 import { useCredentialRepos } from '../../hooks/useCredentials.js';
 import { useGithubConnected, useMyGithubRepos } from '../../hooks/useConnections.js';
@@ -19,8 +15,7 @@ import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 
 import { SspartTextField } from '@sspart/ui/inputs';
-
-const MONO = '"JetBrains Mono", monospace';
+import { SspartListRow } from '@sspart/ui/list-row';
 // Mirrors REPO_LIST_CAP on the server.
 const LIST_CAP = 200;
 
@@ -139,71 +134,57 @@ export function RepoPicker({ credentialId, projectId, selectedUrl, onPick, onPas
                               : 'This credential sees no repositories.'}
                     </Typography>
                 ) : (
-                    <List dense disablePadding aria-label="Repositories">
+                    <Box component="ul" aria-label="Repositories" sx={{ listStyle: 'none', m: 0, p: 0 }}>
                         {groups.map(([owner, items]) => (
-                            <Box key={owner}>
-                                <ListItemButton
+                            <li key={owner}>
+                                <Box
+                                    component="button"
+                                    type="button"
                                     onClick={() => toggle(owner)}
                                     aria-expanded={isOpen(owner)}
+                                    sx={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 0.5,
+                                        width: '100%',
+                                        px: 1,
+                                        py: 0.75,
+                                        border: 0,
+                                        bgcolor: 'transparent',
+                                        color: 'inherit',
+                                        font: 'inherit',
+                                        fontSize: 13,
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                        '&:hover': { bgcolor: COLOR.neutral.bg },
+                                    }}
                                 >
-                                    {isOpen(owner) ? (
-                                        <SspartIcon
-                                            name='down'
-                                            size={20}
-                                            style={{
-                                                marginRight: 4,
-                                                color: COLOR.text.secondary
-                                            }} />
-                                    ) : (
-                                        <SspartIcon
-                                            name='chev'
-                                            size={20}
-                                            style={{
-                                                marginRight: 4,
-                                                color: COLOR.text.secondary
-                                            }} />
-                                    )}
-                                    <ListItemText
-                                        primary={owner}
-                                        secondary={`${items.length}`}
-                                        slotProps={{
-                                            primary: { sx: { fontWeight: 600, fontSize: 13 } },
-                                            secondary: { sx: { fontFamily: MONO, fontSize: 11 } },
-                                        }}
-                                        sx={{ display: 'flex', alignItems: 'baseline', gap: 0.5 }}
-                                    />
-                                </ListItemButton>
-                                <Collapse in={isOpen(owner)} unmountOnExit>
-                                    <List dense disablePadding>
+                                    <SspartIcon name={isOpen(owner) ? 'down' : 'chev'} size={20} />
+                                    {owner}
+                                    <Box component="span" sx={{ color: COLOR.text.secondary, fontWeight: 400 }}>
+                                        {items.length}
+                                    </Box>
+                                </Box>
+                                {isOpen(owner) && (
+                                    <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, pl: 2 }}>
                                         {items.map((r) => (
-                                            <ListItemButton
-                                                key={r.full_name}
-                                                selected={r.clone_url === selectedUrl}
-                                                onClick={() => onPick(r)}
-                                                sx={{ pl: 3 }}
-                                            >
-                                                <ListItemText
-                                                    primary={r.name}
-                                                    secondary={[
-                                                        r.default_branch,
-                                                        r.private ? 'private' : null,
-                                                    ]
+                                            <li key={r.full_name}>
+                                                <SspartListRow
+                                                    density="compact"
+                                                    title={r.name}
+                                                    subtitle={[r.default_branch, r.private ? 'private' : null]
                                                         .filter(Boolean)
                                                         .join(' · ')}
-                                                    slotProps={{
-                                                        primary: {
-                                                            sx: { fontFamily: MONO, fontSize: 13 },
-                                                        },
-                                                        secondary: { sx: { fontSize: 11 } },
-                                                    }}
+                                                    selected={r.clone_url === selectedUrl}
+                                                    onClick={() => onPick(r)}
                                                 />
-                                            </ListItemButton>
+                                            </li>
                                         ))}
-                                    </List>
-                                </Collapse>
-                            </Box>
+                                    </Box>
+                                )}
+                            </li>
                         ))}
-                    </List>
+                    </Box>
                 )}
             </Box>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, mt: 0.5 }}>

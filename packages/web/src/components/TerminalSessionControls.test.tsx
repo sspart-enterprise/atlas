@@ -1,8 +1,8 @@
-import MenuList from '@mui/material/MenuList';
+import { SspartMenu } from '@sspart/ui/overlays';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { TerminalSessionControls, useTerminalStopModal } from './TerminalSessionControls.js';
+import { TerminalSessionControls, useSessionActions, useTerminalStopModal } from './TerminalSessionControls.js';
 import { Toast } from './Toast.js';
 import { renderWithProviders, makeWrapper } from '../test-utils/renderWithProviders.js';
 import { server } from '../test-setup.js';
@@ -53,19 +53,26 @@ function makeSession(overrides: Record<string, unknown> = {}): ICliSession {
     } as ICliSession;
 }
 
+// The same actions as menu items, the way PaneChrome lists them.
+function SessionMenu({ session, onStop }: { session: ICliSession; onStop: () => void }) {
+    return <SspartMenu items={useSessionActions(session, onStop)} anchorEl={document.body} />;
+}
+
 // Helper that renders controls + Toast in the same provider tree so toast text is visible.
 function renderControls(
     session: ICliSession,
-    props: Partial<React.ComponentProps<typeof TerminalSessionControls>> = {}
+    {
+        menu,
+        onStop = vi.fn(),
+        onStopped,
+    }: { menu?: boolean; onStop?: () => void; onStopped?: () => void } = {}
 ) {
     return renderWithProviders(
         <>
-            {props.compact ? (
-                <MenuList>
-                    <TerminalSessionControls session={session} {...props} />
-                </MenuList>
+            {menu ? (
+                <SessionMenu session={session} onStop={onStop} />
             ) : (
-                <TerminalSessionControls session={session} {...props} />
+                <TerminalSessionControls session={session} onStopped={onStopped} />
             )}
             <Toast />
         </>
@@ -145,13 +152,6 @@ describe('TerminalSessionControls — non-compact, active session', () => {
         fireEvent.click(screen.getByRole('button', { name: /stop/i }));
         await screen.findByText(/stop session — review/i);
     });
-
-    it('calls onStopRequest instead of opening modal when prop provided', () => {
-        const onStopRequest = vi.fn();
-        renderControls(makeSession(), { onStopRequest });
-        fireEvent.click(screen.getByRole('button', { name: /stop/i }));
-        expect(onStopRequest).toHaveBeenCalledTimes(1);
-    });
 });
 
 describe('TerminalSessionControls — non-compact, paused session', () => {
@@ -210,61 +210,45 @@ describe('TerminalSessionControls — non-compact, closed session', () => {
     });
 });
 
-describe('TerminalSessionControls — compact mode, active session', () => {
-    it('renders Pause MenuItem in compact mode', () => {
-        renderControls(makeSession(), { compact: true });
+describe('TerminalSessionControls — as a menu, active session', () => {
+    it('renders Pause MenuItem in as a menu', () => {
+        renderControls(makeSession(), { menu: true });
         expect(screen.getByText('Pause')).toBeInTheDocument();
     });
 
-    it('renders Stop MenuItem in compact mode', () => {
-        renderControls(makeSession(), { compact: true });
+    it('renders Stop MenuItem in as a menu', () => {
+        renderControls(makeSession(), { menu: true });
         expect(screen.getByText('Stop')).toBeInTheDocument();
     });
 
-    it('does not render Resume MenuItem in compact mode for active session', () => {
-        renderControls(makeSession(), { compact: true });
+    it('does not render Resume MenuItem in as a menu for active session', () => {
+        renderControls(makeSession(), { menu: true });
         expect(screen.queryByText('Resume')).not.toBeInTheDocument();
     });
 
-    it('calls onMenuItemClick when Pause MenuItem is clicked', async () => {
-        const onMenuItemClick = vi.fn();
-        renderControls(makeSession(), { compact: true, onMenuItemClick });
-        fireEvent.click(screen.getByText('Pause'));
-        expect(onMenuItemClick).toHaveBeenCalledTimes(1);
-    });
-
-    it('calls onMenuItemClick and onStopRequest when Stop MenuItem is clicked', () => {
-        const onMenuItemClick = vi.fn();
-        const onStopRequest = vi.fn();
-        renderControls(makeSession(), { compact: true, onMenuItemClick, onStopRequest });
+    it('Stop asks the owner of the dialog to open it', () => {
+        const onStop = vi.fn();
+        renderControls(makeSession(), { menu: true, onStop });
         fireEvent.click(screen.getByText('Stop'));
-        expect(onMenuItemClick).toHaveBeenCalledTimes(1);
-        expect(onStopRequest).toHaveBeenCalledTimes(1);
+        expect(onStop).toHaveBeenCalledTimes(1);
     });
 });
 
-describe('TerminalSessionControls — compact mode, paused session', () => {
-    it('renders Resume MenuItem in compact mode for paused session', () => {
-        renderControls(makeSession({ status: 'paused' }), { compact: true });
+describe('TerminalSessionControls — as a menu, paused session', () => {
+    it('renders Resume MenuItem in as a menu for paused session', () => {
+        renderControls(makeSession({ status: 'paused' }), { menu: true });
         expect(screen.getByText('Resume')).toBeInTheDocument();
     });
 
-    it('does not render Pause MenuItem in compact mode for paused session', () => {
-        renderControls(makeSession({ status: 'paused' }), { compact: true });
+    it('does not render Pause MenuItem in as a menu for paused session', () => {
+        renderControls(makeSession({ status: 'paused' }), { menu: true });
         expect(screen.queryByText('Pause')).not.toBeInTheDocument();
-    });
-
-    it('calls onMenuItemClick when Resume MenuItem is clicked', () => {
-        const onMenuItemClick = vi.fn();
-        renderControls(makeSession({ status: 'paused' }), { compact: true, onMenuItemClick });
-        fireEvent.click(screen.getByText('Resume'));
-        expect(onMenuItemClick).toHaveBeenCalledTimes(1);
     });
 });
 
-describe('TerminalSessionControls — compact mode, closed session', () => {
+describe('TerminalSessionControls — as a menu, closed session', () => {
     it('renders no MenuItems for closed session', () => {
-        renderControls(makeSession({ status: 'closed' }), { compact: true });
+        renderControls(makeSession({ status: 'closed' }), { menu: true });
         expect(screen.queryByText('Pause')).not.toBeInTheDocument();
         expect(screen.queryByText('Resume')).not.toBeInTheDocument();
         expect(screen.queryByText('Stop')).not.toBeInTheDocument();
@@ -529,20 +513,20 @@ describe('TerminalSessionControls — in-flight labels', () => {
     const hang = () => new Promise<never>(() => {});
 
     it.each([false, true])(
-        'shows Pausing… while pause is in flight (compact=%s)',
-        async (compact) => {
+        'shows Pausing… while pause is in flight (menu=%s)',
+        async (menu) => {
             server.use(http.post(`${BASE}/cli/sessions/sess-1/pause`, hang));
-            renderControls(makeSession(), { compact, onStopRequest: vi.fn() });
+            renderControls(makeSession(), { menu });
             fireEvent.click(screen.getByText('Pause'));
             expect(await screen.findByText('Pausing…')).toBeInTheDocument();
         }
     );
 
     it.each([false, true])(
-        'shows Resuming… while resume is in flight (compact=%s)',
-        async (compact) => {
+        'shows Resuming… while resume is in flight (menu=%s)',
+        async (menu) => {
             server.use(http.post(`${BASE}/cli/sessions/sess-1/resume`, hang));
-            renderControls(makeSession({ status: 'paused' }), { compact, onStopRequest: vi.fn() });
+            renderControls(makeSession({ status: 'paused' }), { menu });
             fireEvent.click(screen.getByText('Resume'));
             expect(await screen.findByText('Resuming…')).toBeInTheDocument();
         }
