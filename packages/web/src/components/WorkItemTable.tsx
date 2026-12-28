@@ -65,7 +65,7 @@ export function WorkItemTable({
             {
                 field: 'shortId',
                 header: 'ID',
-                width: 100,
+                width: 90,
                 mobile: 'meta',
                 render: (row) => (
                     <SspartText variant="caption" tone="secondary" mono>
@@ -83,7 +83,7 @@ export function WorkItemTable({
             {
                 field: 'title',
                 header: 'Item',
-                minWidth: 220,
+                minWidth: 180,
                 mobile: 'title',
                 render: (row) => (
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
@@ -108,14 +108,14 @@ export function WorkItemTable({
             {
                 field: 'reporter',
                 header: 'Reporter',
-                width: 140,
+                width: 120,
                 mobile: 'hidden',
                 render: (row) => <AgentChip agent={person(row.reporter_agent_id)} size="sm" layout="stacked" />,
             },
             {
                 field: 'assignee',
                 header: 'Assignee',
-                width: 140,
+                width: 120,
                 mobile: 'meta',
                 render: (row) => <AgentChip agent={person(row.assignee_agent_id)} size="sm" layout="stacked" />,
                 renderMobile: (row) => <AgentChip agent={person(row.assignee_agent_id)} size="xs" showName={false} />,
@@ -130,7 +130,7 @@ export function WorkItemTable({
             {
                 field: 'updated_at',
                 header: 'Updated',
-                width: 100,
+                width: 90,
                 align: 'right',
                 mobile: 'hidden',
                 render: (row) => (

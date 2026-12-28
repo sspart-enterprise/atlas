@@ -170,7 +170,13 @@ export function TaskTable({
                 mobile: 'value',
                 render: (row) => <StatusChip status={row.status} size="sm" />,
             },
-            { field: 'project', header: 'Project', desktop: false, mobile: 'meta', render: projectTag },
+            {
+                field: 'project',
+                header: 'Project',
+                desktop: false,
+                mobile: 'meta',
+                render: (row) => projectsById.has(row.project_id) && <Box sx={{ display: 'flex' }}>{projectTag(row)}</Box>,
+            },
             {
                 field: 'updated_at',
                 header: 'Updated',
