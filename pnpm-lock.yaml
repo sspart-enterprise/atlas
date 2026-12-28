@@ -280,11 +280,11 @@ importers:
         specifier: ^9.6.0
         version: 9.6.0(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@sspart/core':
-        specifier: 0.27.0
-        version: 0.27.0(zod@4.6.7)
+        specifier: 0.28.0
+        version: 0.28.0(zod@4.6.7)
       '@sspart/ui':
-        specifier: 0.27.0
-        version: 0.27.0(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react@19.2.7))(@mui/material@9.6.0(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(@xyflow/react@13.1.0(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(immer@11.1.8)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(use-sync-external-store@1.6.0(react@19.2.7)))(chart.js@4.6.4)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(zod@4.6.7)
+        specifier: 0.28.0
+        version: 0.28.0(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react@19.2.7))(@mui/material@9.6.0(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(@types/react@19.2.17)(@xyflow/react@13.1.0(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(immer@11.1.8)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(use-sync-external-store@1.6.0(react@19.2.7)))(chart.js@4.6.4)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(zod@4.6.7)
       '@tanstack/react-query':
         specifier: ^5.101.2
         version: 5.101.2(react@19.2.7)
@@ -1458,16 +1458,16 @@ packages:
     resolution: {integrity: sha512-9GtWeTb763Ilr/nbRzdFidfZTBtbNEsz/BKrilgqLpKR9EqSWe9eYWDQaLIYb4PddIhwOgHuahRrX2BYATNcLQ==}
     engines: {node: '>=22.0.0'}
 
-  '@sspart/core@0.27.0':
-    resolution: {integrity: sha512-SLj0RZUx24qEWhVQuxM/54CXvCMwLeubcR6eXhiJD56V+blb8BblyqXFsaU8/pJ7HhSULZUwEdL+dqvWxlY/Jg==}
+  '@sspart/core@0.28.0':
+    resolution: {integrity: sha512-mcuicWa1iB6q2WmYD4Pf64rsxYaj2qtn68SLIeE+FqRUqiZEqizQ1iDcRMzdGC9MpHnBCDMdW0rPN++zUfvdYQ==}
     peerDependencies:
       zod: ^4.6.6
     peerDependenciesMeta:
       zod:
         optional: true
 
-  '@sspart/ui@0.27.0':
-    resolution: {integrity: sha512-gTieHuz/42mNXFUpo7VzsZ/hg85IDc2xxEBCzyUaG1VYhfiiiFyzDUVhrIfy2WovEo1brtlpu4GxE0zN/3axtg==}
+  '@sspart/ui@0.28.0':
+    resolution: {integrity: sha512-KiO1Nv/jgZPhn9QbwhxMYLtK+UbN3g3QIwgD6lV2mFlBOOUbVBXgYoZny2UYhzLQDrhYh9U3ny+7C3I4DOY5EQ==}
     peerDependencies:
       '@emotion/react': ^11.14.0
       '@emotion/styled': ^11.14.0
@@ -1477,7 +1477,6 @@ packages:
       chart.js: ^4.4.0
       react: ^19.0.0
       react-dom: ^19.0.0
-      react-window: ^2.0.0
       zod: ^4.6.6
     peerDependenciesMeta:
       '@mui/x-data-grid':
@@ -1485,8 +1484,6 @@ packages:
       '@xyflow/react':
         optional: true
       chart.js:
-        optional: true
-      react-window:
         optional: true
       zod:
         optional: true
@@ -3674,6 +3671,16 @@ packages:
       react: '>=16.6.0'
       react-dom: '>=16.6.0'
 
+  react-window@2.5.7:
+    resolution: {integrity: sha512-9JY0Ia238K0m07oJeP+QigQ41UB52l4eyD01q12jNaBzHFe6NbkiqZNrv4ZrjVXb9pDCcB9bczIH5Pi5M2f1jw==}
+    peerDependencies:
+      '@types/react': ^18.2.6 || ^19.0.0
+      react: ^18.0.0 || ^19.0.0
+      react-dom: ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
   react@19.2.7:
     resolution: {integrity: sha512-HNe9WslTbXmFK8o8cmwgAeJFSBvt1bPdHCVKtaaV+WlAN36mpT4hcRpwbf3fY56ar2oIXzsBpOAiIRHAdY0OlQ==}
     engines: {node: '>=0.10.0'}
@@ -5455,22 +5462,25 @@ snapshots:
       ignore: 7.0.5
       picomatch: 4.0.4
 
-  '@sspart/core@0.27.0(zod@4.6.7)':
+  '@sspart/core@0.28.0(zod@4.6.7)':
     optionalDependencies:
       zod: 4.6.7
 
-  '@sspart/ui@0.27.0(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react@19.2.7))(@mui/material@9.6.0(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(@xyflow/react@13.1.0(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(immer@11.1.8)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(use-sync-external-store@1.6.0(react@19.2.7)))(chart.js@4.6.4)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(zod@4.6.7)':
+  '@sspart/ui@0.28.0(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react@19.2.7))(@mui/material@9.6.0(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(@types/react@19.2.17)(@xyflow/react@13.1.0(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(immer@11.1.8)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(use-sync-external-store@1.6.0(react@19.2.7)))(chart.js@4.6.4)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(zod@4.6.7)':
     dependencies:
       '@emotion/react': 11.14.0(@types/react@19.2.17)(react@19.2.7)
       '@emotion/styled': 11.14.1(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react@19.2.7)
       '@mui/material': 9.6.0(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
-      '@sspart/core': 0.27.0(zod@4.6.7)
+      '@sspart/core': 0.28.0(zod@4.6.7)
       react: 19.2.7
       react-dom: 19.2.7(react@19.2.7)
+      react-window: 2.5.7(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
     optionalDependencies:
       '@xyflow/react': 13.1.0(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(immer@11.1.8)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(use-sync-external-store@1.6.0(react@19.2.7))
       chart.js: 4.6.4
       zod: 4.6.7
+    transitivePeerDependencies:
+      - '@types/react'
 
   '@stablelib/base64@1.0.1': {}
 
@@ -7916,6 +7926,13 @@ snapshots:
       prop-types: 15.8.1
       react: 19.2.7
       react-dom: 19.2.7(react@19.2.7)
+
+  react-window@2.5.7(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7):
+    dependencies:
+      react: 19.2.7
+      react-dom: 19.2.7(react@19.2.7)
+    optionalDependencies:
+      '@types/react': 19.2.17
 
   react@19.2.7: {}
 
