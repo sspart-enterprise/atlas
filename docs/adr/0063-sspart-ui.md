@@ -16,10 +16,12 @@ Atlas had its own UI layer: a MUI theme, buttons, dialogs, menus, tables, empty 
 - Atlas keeps a visible focus ring, which the library leaves out, for WCAG 2.4.7.
 - The workflow canvas stays on `@xyflow/react`. The library's `SspartFlow` has no pass and fail outputs, live run status, routed lanes or drag-in.
 - Parts a first visit doesn't show load when they are first shown: the label editor, the re-clone and start-session dialogs, and a project's Tasks tab.
+- Task and sub-task lists are `SspartTable`: the MUI data grid on desktop, cards from the same columns on phones. It loads on its own chunk (`LazyTable`). The free data grid draws at most 100 rows, so these lists always page.
 
 ## Consequences
 
 - On a phone, the "More" sheet is a menu drawer, and Notifications has a bottom tab. The account menu is in the top bar at every size.
 - Hovering one chart on Analytics no longer marks the same day on the others.
-- Startup is 213 KB gz (budget 230). No budget was raised.
+- Startup is 213 KB gz (budget 230). No budget was raised. The budget counts what a page needs to appear, not the data grid (126 KB gz), which desktops fetch once, the first time they show a Task list. Phones never fetch it.
+- "All" is gone from the Task list's rows-per-page; 100 is the most.
 - A library fix needs a library release before Atlas can use it.

@@ -180,8 +180,8 @@ TDF "the status menu offers exactly…" asserts the menu equals `getValidNextSta
 | PT4 | Tree error → "Could not load tasks — …" + Retry |  | PTF *(routed)* | gap | e2e |
 | PT5–PT6 | "Showing **N** tasks in this project"; **Open in Tasks** → `/tasks?project=<name>` and that page scopes to it |  | PTF | unit only | e2e |
 | PT7 | A Task made on `/tasks/new` appears here |  | TF "Submit with no workflow lands Ready…" | gap | e2e |
-| PT8–PT22 | TaskTable inside the tab (headers, sort buttons, rows, footer) | see §6 | TF (same component on `/tasks`); u:TaskTable; A11D "project tasks tab" (every status chip) | unit only | unit+e2e |
-| PT23–PT28 | Phone list, paging, fit |  | PTM "project tasks…"; u:MobileTaskList | partial | unit+e2e |
+| PT8–PT22 | TaskTable inside the tab (headers, sorting, rows, footer) | see §6 | TF (same component on `/tasks`); u:TaskTable; A11D "project tasks tab" (every status chip) | unit only | unit+e2e |
+| PT23–PT28 | Phone list, paging, fit |  | PTM "project tasks…"; u:TaskTable | partial | unit+e2e |
 | PH1–PH4 | History tab, skeletons |  | PD; PTF | yes | e2e |
 | PH5 | Runs error → "Could not load agent activity — …" + Retry |  | PTF *(routed)* | gap | e2e |
 | PH6–PH7 | "Agent activity · N · $x.xx total" |  | PTF "lists every run with its total…" (SQL) | unit only | e2e |
@@ -292,11 +292,11 @@ TDF "the status menu offers exactly…" asserts the menu equals `getValidNextSta
 | T21 | No projects: "No projects yet" / "Create a project first, then add tasks." / **Go to Projects** |  | u:Tasks; PTS "no projects at all: "No projects yet" / … / Go to Projects" *(routed)* | unit only | unit+e2e |
 | T22–T23 | "No tasks match this view." (+ **New task** on desktop) |  | TF | unit only | e2e |
 | T24 | List load error → `RetryAlert` "Could not load tasks" / "Could not load projects" + Retry | fixed this branch (`pages/Tasks.tsx`) | PTX "a failed Tasks load says "Could not load tasks" with Retry, not an empty list; Retry recovers"; PTX "a failed projects load says "Could not load projects" with Retry…"; PTM "a failed Tasks load and its Retry fit the screen @mobile / @ipad" *(routed)*; u:Tasks | gap | unit+e2e |
-| T30–T32 | Columns, row content, row (a `role=button`, Enter opens) → `/tasks/:id` |  | TS; TF; A11 (Enter on a row); A11D "tasks table" (every status chip) | yes | e2e |
-| T33 | Sort buttons "Sort by ID" / "Task, sorted ascending" …; default Updated desc; ID numeric-aware |  | TF "sort by Task / ID / Updated…" | unit only | e2e |
-| T34 | Footer "{N} tasks · page p of n", Rows 20/50/100/all, "First / Previous / Next / Last page" |  | TF | unit only | e2e |
-| T35 | Virtualised body ≥ 60 rows on "all" |  | u:TaskTable; PTS "65 Tasks on "all" rows: the table virtualises, and scrolling reaches the last one" | unit only | unit+e2e |
-| T40–T42 | Phone list rows, "Show N more of M", order |  | PTM; u:MobileTaskList | unit only / gap | unit+e2e |
+| T30–T32 | Columns, row content, row click, title link (Enter opens) → `/tasks/:id` |  | TS; TF; A11 (Enter on a row); A11D "tasks table" (every status chip) | yes | e2e |
+| T33 | Sort by the ID / Task / Updated headers (`aria-sort`); default Updated desc; ID numeric-aware |  | TF "sort by Task / ID / Updated…" | unit only | e2e |
+| T34 | Footer "Showing a–b of N", Rows 20/50/100, page buttons |  | TF | unit only | e2e |
+| T35 | More Tasks than a page holds: all reachable |  | u:TaskTable; PTS "65 Tasks: 20 a page, 100 on request, and every one can be reached" | unit only | unit+e2e |
+| T40–T42 | Phone cards, paging, order |  | PTM; u:TaskTable | unit only / gap | unit+e2e |
 | T50 | Kanban columns + counts |  | KB; TF; A11D "tasks kanban" | yes | e2e |
 | T51–T53 | Card opens by click / Enter (`role=button`); "Drop here"; column paging |  | u:WorkItemKanban; PTS "Kanban: a card opens by click and by Enter; an empty column says "Drop here"; a full column pages with "Show more"; cards are draggable" | unit only | unit+e2e |
 | T54 | Legal drop → `PATCH …/status`, persisted |  | TF "a legal drag moves the Task and persists…" | unit only | e2e |

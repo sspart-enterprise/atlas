@@ -427,16 +427,17 @@ test.describe('/tasks', () => {
         await expect(page.getByRole('dialog')).toBeVisible();
     });
 
-    test('65 Tasks on "all" rows: the table virtualises, and scrolling reaches the last one', async ({ page, request }) => {
+    test('65 Tasks: 20 a page, 100 on request, and every one can be reached', async ({ page, request }) => {
         await ensureMany(request);
         await goto(page, `/tasks?project=${encodeURIComponent('Stoat Many')}`);
-        await page.getByLabel('Rows').selectOption('all');
-        await expect(page.getByText('65 tasks · page 1 of 1')).toBeVisible();
-        const rows = page.locator('main [role="button"]').filter({ has: page.locator('text=/^STM-\\d+$/') });
-        const drawn = await rows.count();
-        expect(drawn).toBeGreaterThan(0);
-        expect(drawn).toBeLessThan(65);
-        await page.getByRole('button', { name: 'Sort by ID' }).click();
+        const rows = page.locator('main [role="row"]').filter({ has: page.locator('text=/^STM-\\d+$/') });
+        await expect(rows).toHaveCount(20);
+        await page.getByRole('button', { name: 'Go to page 4' }).click();
+        await expect(page.getByText('Showing 61–65 of 65')).toBeVisible();
+        await expect(rows).toHaveCount(5);
+        await page.getByLabel('Rows').click();
+        await page.getByRole('option', { name: '100', exact: true }).click();
+        await page.getByRole('columnheader', { name: /^ID/ }).click();
         for (let i = 0; i < 30 && (await page.getByText('STM-65', { exact: true }).count()) === 0; i++) await page.mouse.wheel(0, 2000);
         await expect(page.getByText('STM-65', { exact: true })).toBeVisible();
     });

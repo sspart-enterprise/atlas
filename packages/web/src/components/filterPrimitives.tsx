@@ -6,7 +6,7 @@ import { SspartIcon } from '@sspart/ui/icon';
 import { SspartTextField } from '@sspart/ui/inputs';
 
 import { SspartMenu } from '@sspart/ui/overlays';
-import { SspartText, SspartPressable } from '@sspart/ui/layout';
+import { SspartText } from '@sspart/ui/layout';
 
 // ── Pill-style primary filter ─────────────────────────────────────────────
 
@@ -225,62 +225,5 @@ export function SearchPillTextField({
                     /
                 </Box>} />
         </Box>
-    );
-}
-
-// ── Sortable table header cell ────────────────────────────────────────────
-
-export type SortDir = 'asc' | 'desc';
-
-interface SortableHeaderProps<K extends string> {
-    label: string;
-    sortKey: K | null;
-    current: K | null;
-    dir: SortDir;
-    onChange: (k: K) => void;
-    align?: 'left' | 'right' | undefined;
-}
-
-export function SortableHeader<K extends string>({
-    label,
-    sortKey,
-    current,
-    dir,
-    onChange,
-    align,
-}: SortableHeaderProps<K>) {
-    const active = current === sortKey;
-    // A button, so the sort is reachable by keyboard; its name says the order.
-    return (
-        <SspartPressable
-            disabled={!sortKey}
-            onClick={() => sortKey && onChange(sortKey)}
-            aria-label={
-                active
-                    ? `${label}, sorted ${dir === 'asc' ? 'ascending' : 'descending'}`
-                    : `Sort by ${label}`
-            }
-            sx={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 0.25,
-                cursor: sortKey ? 'pointer' : 'default',
-                userSelect: 'none',
-                justifyContent: align === 'right' ? 'flex-end' : 'flex-start',
-                '&.Mui-focusVisible': { outline: `2px solid ${COLOR.brand.mark}` },
-            }}
-        >
-            <SspartText variant='caption2' tone='secondary' weight={600} as='p'>
-                {label}
-            </SspartText>
-            {sortKey && (
-                <SspartIcon
-                    name={active && dir === 'asc' ? 'chev-up' : 'down'}
-                    size={14}
-                    style={{
-                        color: active ? COLOR.text.secondary : COLOR.text.tertiary
-                    }} />
-            )}
-        </SspartPressable>
     );
 }

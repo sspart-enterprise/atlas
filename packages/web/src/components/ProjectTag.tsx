@@ -28,7 +28,7 @@ export function ProjectTag({ projectId, name, size = 'sm', clickable = false }: 
     return (
         <Box
             // Mouse only: every clickable tag sits inside a row that is itself a button or
-            // link (TaskTable, MobileTaskList, SearchResults), and a tab stop inside one is
+            // link (TaskTable, SearchResults), and a tab stop inside one is
             // nested-interactive (axe, WCAG 4.1.2). The row's own page links the project.
             onClick={handleClick}
             sx={{

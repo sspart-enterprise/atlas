@@ -476,9 +476,8 @@ describe('ProjectDetail page', () => {
         const tasksTab = await screen.findByRole('tab', { name: /tasks\s+2/i });
         expect(treeCalls).toBe(0);
         await user.click(tasksTab);
-        // The sub-task count cell sits right after the title cell.
         const countCell = (title: string) =>
-            screen.getByText(title).parentElement?.nextElementSibling?.textContent;
+            screen.getByText(title).closest('[role="row"]')?.querySelector('[data-field="sub_task_count"]')?.textContent;
         await screen.findByText('Task With Sub-tasks');
         expect(countCell('Task With Sub-tasks')).toBe('2');
         expect(countCell('Task Without Sub-tasks')).toBe('0');

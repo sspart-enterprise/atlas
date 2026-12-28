@@ -83,7 +83,7 @@ export default defineConfig({
         },
         // Mobile portrait — iPhone 14/15 sized. Layout-sensitive specs
         // tagged `@mobile` exercise the bottom bar, the menu drawer, and the mobile
-        // list variants (MobileEpicList, MobileWorkItemList).
+        // phone cards.
         {
             name: 'mobile-chrome',
             use: {
