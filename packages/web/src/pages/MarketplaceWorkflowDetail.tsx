@@ -2,8 +2,6 @@ import { Suspense, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
 import type { IPublishedWorkflowDetail, IWorkflowGraph, IWorkflowTemplate } from '@atlas/shared';
 import { api } from '../api/api.js';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
@@ -46,6 +44,8 @@ import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartSelect } from '@sspart/ui/inputs';
 
 // It pulls the shared workflow schemas (zod): loaded when Use is pressed.
 const NewWorkflowDialog = lazyNamed(() => import('./workflows/NewWorkflowDialog.js'), 'NewWorkflowDialog');
@@ -155,19 +155,16 @@ function UsePublishedWorkflowDialog({ id, onClose }: { id: string; onClose: () =
                     {importer.isPending ? 'Adding…' : 'Add workflow'}
                 </SspartButton>
             </>}>
-            <TextField
-                select
+            <SspartSelect
                 label="Project"
                 value={projectId}
-                onChange={(e) => setProjectId(e.target.value)}
-                fullWidth
-            >
-                {projects.map((p) => (
-                    <MenuItem key={p.id} value={p.id}>
-                        {p.name}
-                    </MenuItem>
-                ))}
-            </TextField>
+                onChange={setProjectId}
+                options={projects.map((p) => (
+                    ({
+                        value: p.id,
+                        label: p.name
+                    })
+                ))} />
             {importer.error && <SspartAlert tone="error">{importer.error.message}</SspartAlert>}
         </SspartDialog>
     );

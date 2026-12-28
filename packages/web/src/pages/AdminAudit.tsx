@@ -1,12 +1,10 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import MenuItem from '@mui/material/MenuItem';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { AuditAction } from '@atlas/shared';
 import { api } from '../api/api.js';
@@ -23,6 +21,8 @@ import { SspartButton } from '@sspart/ui/button';
 
 import { SspartSpinner } from '@sspart/ui/feedback';
 import { SspartMenu } from '@sspart/ui/overlays';
+
+import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
 
 const ACTIONS: AuditAction[] = [
     'auth.login',
@@ -139,38 +139,32 @@ export function AdminAudit() {
                     '& > .MuiFormControl-root': { width: 'auto', flex: '1 1 180px', maxWidth: 260 },
                 }}
             >
-                <TextField
-                    select
-                    size="small"
+                <SspartSelect
                     label="Action"
                     value={action}
-                    onChange={(e) => setAction(e.target.value)}
-                >
-                    <MenuItem value="">All actions</MenuItem>
-                    {ACTIONS.map((a) => (
-                        <MenuItem key={a} value={a}>
-                            {a}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <TextField
+                    onChange={setAction}
+                    options={[{
+                        value: "",
+                        label: 'All actions'
+                    }, ...ACTIONS.map((a) => (
+                        ({
+                            value: a,
+                            label: a
+                        })
+                    ))]} />
+                <SspartTextField
                     type="date"
-                    size="small"
                     label="From"
                     value={fromDay}
-                    onChange={(e) => setFromDay(e.target.value)}
-                    slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: toDay || undefined } }}
-                />
-                <TextField
+                    onChange={setFromDay}
+                    max={toDay || undefined} />
+                <SspartTextField
                     type="date"
-                    size="small"
                     label="To"
                     value={toDay}
-                    onChange={(e) => setToDay(e.target.value)}
-                    error={badRange}
-                    helperText={badRange ? 'To is before From' : undefined}
-                    slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: fromDay || undefined } }}
-                />
+                    error={badRange ? 'To is before From' : null}
+                    onChange={setToDay}
+                    min={fromDay || undefined} />
                 <SspartMenu
                     align="left"
                     items={[

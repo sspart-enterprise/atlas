@@ -1,11 +1,8 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
-import InputAdornment from '@mui/material/InputAdornment';
 import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
-import Switch from '@mui/material/Switch';
 import {
     EXTERNAL_NOTIFICATION_EVENT_KEYS,
     EXTERNAL_NOTIFICATION_EVENT_LABELS,
@@ -33,6 +30,8 @@ const AssistantPrefsSection = lazyNamed(
 import { WebPushRow } from './WebPushRow.js';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -359,93 +358,59 @@ export function NotificationsTab() {
                     {provider === 'telegram' && (
                         <>
                             <Row label="Bot Token *">
-                                <TextField
-                                    fullWidth
-                                    size="small"
+                                <SspartTextField
                                     type={showToken || revealedToken !== null ? 'text' : 'password'}
                                     value={revealedToken ?? token}
-                                    onChange={(e) => {
-                                        // Editing clears any active reveal.
-                                        setRevealedToken(null);
-                                        setToken(e.target.value);
-                                    }}
-                                    onBlur={commitConnection}
                                     placeholder={
                                         tokenIsStored && !token
                                             ? '••••  Stored — use the eye to reveal, or type to replace'
                                             : '123456789:ABC-def…'
                                     }
-                                    slotProps={{
-                                        input: {
-                                            // If a revealed value is displayed, prevent
-                                            // accidental edits — Owner explicitly
-                                            // hides or waits for auto-mask. This MUST
-                                            // live in `slotProps.input`: MUI v7 ignores
-                                            // the deprecated `InputProps` entirely once
-                                            // `slotProps.input` is present, so the
-                                            // read-only guard silently did nothing here
-                                            // and one stray keystroke on a revealed
-                                            // token committed a mangled value on blur.
-                                            readOnly: revealedToken !== null,
-                                            endAdornment: (
-                                                <InputAdornment position="end">
-                                                    <SspartIconButton
-                                                        icon={showToken || revealedToken !== null ? 'eyeoff' : 'eye'}
-                                                        label={
-                                                            showToken || revealedToken !== null
-                                                                ? 'Hide token'
-                                                                : 'Reveal token'
-                                                        }
-                                                        size="small"
-                                                        // Keep focus in the field: a blur
-                                                        // saves, so clicking the eye to check
-                                                        // a typed value would commit it.
-                                                        onMouseDown={(e) => e.preventDefault()}
-                                                        onClick={() => {
-                                                            // Enterprise read model:
-                                                            //   - Empty typed + stored value → fetch reveal
-                                                            //   - Otherwise → toggle local show
-                                                            if (tokenIsStored && !token) {
-                                                                if (revealedToken !== null) {
-                                                                    setRevealedToken(null);
-                                                                } else {
-                                                                    void handleRevealToken();
-                                                                }
-                                                            } else {
-                                                                setShowToken((v) => !v);
-                                                            }
-                                                        }} />
-                                                </InputAdornment>
-                                            ),
-                                        },
-
-                                        htmlInput: {
-                                            'aria-label': 'Telegram bot token',
-                                            style: {
-                                                fontFamily: showToken ? MONO : 'inherit',
-                                                fontSize: 13,
-                                                letterSpacing: showToken ? 'normal' : '0.05em',
-                                            },
-                                        },
+                                    onChange={(v) => {
+                                        // Editing clears any active reveal.
+                                        setRevealedToken(null);
+                                        setToken(v);
                                     }}
-                                />
+                                    onBlur={commitConnection}
+                                    readOnly={revealedToken !== null}
+                                    suffix={<SspartIconButton
+                                        icon={showToken || revealedToken !== null ? 'eyeoff' : 'eye'}
+                                        label={
+                                            showToken || revealedToken !== null
+                                                ? 'Hide token'
+                                                : 'Reveal token'
+                                        }
+                                        size="small"
+                                        // Keep focus in the field: a blur
+                                        // saves, so clicking the eye to check
+                                        // a typed value would commit it.
+                                        onMouseDown={(e) => e.preventDefault()}
+                                        onClick={() => {
+                                            // Enterprise read model:
+                                            //   - Empty typed + stored value → fetch reveal
+                                            //   - Otherwise → toggle local show
+                                            if (tokenIsStored && !token) {
+                                                if (revealedToken !== null) {
+                                                    setRevealedToken(null);
+                                                } else {
+                                                    void handleRevealToken();
+                                                }
+                                            } else {
+                                                setShowToken((v) => !v);
+                                            }
+                                        }} />}
+                                    aria-label='Telegram bot token'
+                                    mono />
                             </Row>
                             <Divider />
                             <Row label="Chat ID *">
-                                <TextField
-                                    fullWidth
-                                    size="small"
+                                <SspartTextField
                                     value={chatId}
-                                    onChange={(e) => setChatId(e.target.value)}
-                                    onBlur={commitConnection}
                                     placeholder="-100123456789"
-                                    slotProps={{
-                                        htmlInput: {
-                                            'aria-label': 'Telegram chat ID',
-                                            style: { fontFamily: MONO, fontSize: 13 },
-                                        },
-                                    }}
-                                />
+                                    onChange={setChatId}
+                                    onBlur={commitConnection}
+                                    aria-label='Telegram chat ID'
+                                    mono />
                             </Row>
                             <Divider />
                             <Typography
@@ -476,20 +441,13 @@ export function NotificationsTab() {
                     {(provider === 'teams' || provider === 'slack') && (
                         <>
                             <Row label="Webhook URL *">
-                                <TextField
-                                    fullWidth
-                                    size="small"
+                                <SspartTextField
                                     type={
                                         showWebhook || revealedWebhook !== null
                                             ? 'text'
                                             : 'password'
                                     }
                                     value={revealedWebhook ?? webhookUrl}
-                                    onChange={(e) => {
-                                        setRevealedWebhook(null);
-                                        setWebhookUrl(e.target.value);
-                                    }}
-                                    onBlur={commitWebhookUrl}
                                     placeholder={
                                         webhookIsStored && !webhookUrl
                                             ? '••••  Stored — use the eye to reveal, or type to replace'
@@ -497,60 +455,39 @@ export function NotificationsTab() {
                                               ? 'https://hooks.slack.com/services/…'
                                               : 'https://…powerautomate.com/…/triggers/manual/paths/invoke?…sig=…'
                                     }
-                                    slotProps={{
-                                        input: {
-                                            // Same as the token field above: `readOnly`
-                                            // has to be here, not on `InputProps`, or
-                                            // MUI v7 drops it.
-                                            readOnly: revealedWebhook !== null,
-                                            endAdornment: (
-                                                <InputAdornment position="end">
-                                                    <SspartIconButton
-                                                        icon={showWebhook || revealedWebhook !== null ? 'eyeoff' : 'eye'}
-                                                        label={
-                                                            showWebhook || revealedWebhook !== null
-                                                                ? 'Hide webhook URL'
-                                                                : 'Reveal webhook URL'
-                                                        }
-                                                        size="small"
-                                                        // Keep focus in the field: a blur
-                                                        // saves, so clicking the eye to check
-                                                        // a typed value would commit it.
-                                                        onMouseDown={(e) => e.preventDefault()}
-                                                        onClick={() => {
-                                                            if (webhookIsStored && !webhookUrl) {
-                                                                if (revealedWebhook !== null) {
-                                                                    setRevealedWebhook(null);
-                                                                } else {
-                                                                    void handleRevealWebhook();
-                                                                }
-                                                            } else {
-                                                                setShowWebhook((v) => !v);
-                                                            }
-                                                        }} />
-                                                </InputAdornment>
-                                            ),
-                                        },
-
-                                        htmlInput: {
-                                            'aria-label':
-                                                provider === 'slack'
-                                                    ? 'Slack webhook URL'
-                                                    : 'Teams webhook URL',
-                                            style: {
-                                                fontFamily:
-                                                    showWebhook || revealedWebhook !== null
-                                                        ? MONO
-                                                        : 'inherit',
-                                                fontSize: 13,
-                                                letterSpacing:
-                                                    showWebhook || revealedWebhook !== null
-                                                        ? 'normal'
-                                                        : '0.05em',
-                                            },
-                                        },
+                                    onChange={(v) => {
+                                        setRevealedWebhook(null);
+                                        setWebhookUrl(v);
                                     }}
-                                />
+                                    onBlur={commitWebhookUrl}
+                                    readOnly={revealedWebhook !== null}
+                                    suffix={<SspartIconButton
+                                        icon={showWebhook || revealedWebhook !== null ? 'eyeoff' : 'eye'}
+                                        label={
+                                            showWebhook || revealedWebhook !== null
+                                                ? 'Hide webhook URL'
+                                                : 'Reveal webhook URL'
+                                        }
+                                        size="small"
+                                        // Keep focus in the field: a blur
+                                        // saves, so clicking the eye to check
+                                        // a typed value would commit it.
+                                        onMouseDown={(e) => e.preventDefault()}
+                                        onClick={() => {
+                                            if (webhookIsStored && !webhookUrl) {
+                                                if (revealedWebhook !== null) {
+                                                    setRevealedWebhook(null);
+                                                } else {
+                                                    void handleRevealWebhook();
+                                                }
+                                            } else {
+                                                setShowWebhook((v) => !v);
+                                            }
+                                        }} />}
+                                    aria-label={provider === 'slack'
+                                        ? 'Slack webhook URL'
+                                        : 'Teams webhook URL'}
+                                    mono />
                             </Row>
                             <Divider />
                         </>
@@ -670,12 +607,12 @@ export function NotificationsTab() {
                                         {meta.sub}
                                     </Typography>
                                 </Box>
-                                <Switch
+                                <SspartSwitch
+                                    size='small'
+                                    label={meta.title}
+                                    hideLabel
                                     checked={isToggled(key)}
-                                    onChange={(_, v) => setToggle(key, v)}
-                                    color="success"
-                                    slotProps={{ input: { 'aria-label': meta.title } }}
-                                />
+                                    onChange={v => setToggle(key, v)} />
                             </Box>
                         );
                     })}
@@ -703,49 +640,39 @@ export function NotificationsTab() {
                                       ? 'From and To are the same, so there is no quiet window.'
                                       : 'External notifications are held between the times below.'}
                             </Typography>
-                            <Switch
+                            <SspartSwitch
+                                size='small'
+                                label='Quiet hours'
+                                hideLabel
                                 checked={quietEnabled}
-                                onChange={(_, v) => setQuietHoursEnabled(v)}
-                                color="success"
-                                slotProps={{ input: { 'aria-label': 'Quiet hours' } }}
-                            />
+                                onChange={v => setQuietHoursEnabled(v)} />
                         </Box>
                     </Row>
                     <Divider />
                     <Row label="From">
-                        <TextField
-                            size="small"
-                            value={quietFrom}
-                            onChange={(e) => setQuietFrom(e.target.value)}
-                            onBlur={commitQuiet}
-                            placeholder="22:00"
-                            disabled={!quietEnabled}
-                            sx={{ maxWidth: 160 }}
-                            slotProps={{
-                                htmlInput: {
-                                    'aria-label': 'Quiet hours from',
-                                    style: { fontFamily: MONO, fontSize: 13, maxWidth: 120 },
-                                },
-                            }}
-                        />
+                        <Box sx={{ maxWidth: 160 }}>
+                            <SspartTextField
+                                value={quietFrom}
+                                placeholder="22:00"
+                                disabled={!quietEnabled}
+                                onChange={setQuietFrom}
+                                onBlur={commitQuiet}
+                                aria-label='Quiet hours from'
+                                mono />
+                        </Box>
                     </Row>
                     <Divider />
                     <Row label="To">
-                        <TextField
-                            size="small"
-                            value={quietTo}
-                            onChange={(e) => setQuietTo(e.target.value)}
-                            onBlur={commitQuiet}
-                            placeholder="08:00"
-                            disabled={!quietEnabled}
-                            sx={{ maxWidth: 160 }}
-                            slotProps={{
-                                htmlInput: {
-                                    'aria-label': 'Quiet hours to',
-                                    style: { fontFamily: MONO, fontSize: 13, maxWidth: 120 },
-                                },
-                            }}
-                        />
+                        <Box sx={{ maxWidth: 160 }}>
+                            <SspartTextField
+                                value={quietTo}
+                                placeholder="08:00"
+                                disabled={!quietEnabled}
+                                onChange={setQuietTo}
+                                onBlur={commitQuiet}
+                                aria-label='Quiet hours to'
+                                mono />
+                        </Box>
                     </Row>
                     <Divider />
                     <Row label="Time Zone">
@@ -804,22 +731,17 @@ export function NotificationsTab() {
                 <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                     <Row label="Threshold (minutes)">
                         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
-                            <TextField
-                                size="small"
-                                type="number"
-                                value={idleMinutes}
-                                onChange={(e) => setIdleMinutes(Number(e.target.value))}
-                                onBlur={commitIdleMinutes}
-                                sx={{ width: 90 }}
-                                slotProps={{
-                                    htmlInput: {
-                                        'aria-label': 'Terminal idle threshold in minutes',
-                                        min: 1,
-                                        max: 60,
-                                        step: 1,
-                                    },
-                                }}
-                            />
+                            <Box sx={{ width: 90 }}>
+                                <SspartTextField
+                                    type="number"
+                                    value={String(idleMinutes)}
+                                    onChange={(v) => setIdleMinutes(Number(v))}
+                                    onBlur={commitIdleMinutes}
+                                    aria-label='Terminal idle threshold in minutes'
+                                    min={1}
+                                    max={60}
+                                    step={1} />
+                            </Box>
                             <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>
                                 Valid range 1&ndash;60 min. Default 5 min.
                             </Typography>

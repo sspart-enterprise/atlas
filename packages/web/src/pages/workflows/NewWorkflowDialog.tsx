@@ -1,7 +1,5 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { WORKFLOW_TRIGGERS, type WorkflowInputKind, type WorkflowTrigger } from '@atlas/shared';
@@ -26,6 +24,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartSelect } from '@sspart/ui/inputs';
 
 const BLANK = 'blank';
 
@@ -174,20 +174,17 @@ export function NewWorkflowDialog({
                     {pending ? 'Creating…' : 'Create workflow'}
                 </SspartButton>
             </>}>
-            <TextField
-                select
+            <SspartSelect
                 label="Project"
                 value={projectId}
-                onChange={(e) => setProjectId(e.target.value)}
-                fullWidth
-                helperText="Workflows run on one project's repository and items."
-            >
-                {projects.map((p) => (
-                    <MenuItem key={p.id} value={p.id}>
-                        {p.name}
-                    </MenuItem>
-                ))}
-            </TextField>
+                hint={"Workflows run on one project's repository and items."}
+                onChange={setProjectId}
+                options={projects.map((p) => (
+                    ({
+                        value: p.id,
+                        label: p.name
+                    })
+                ))} />
 
             <Box
                 role="radiogroup"
@@ -227,20 +224,17 @@ export function NewWorkflowDialog({
             </Box>
 
             {choice === BLANK && !loopOnly && (
-                <TextField
-                    select
+                <SspartSelect
                     label="Runs when"
                     value={trigger}
-                    onChange={(e) => setTrigger(e.target.value as WorkflowTrigger)}
-                    fullWidth
-                    helperText="A scheduled or on-ready workflow starts itself; you can change this any time from the workflow's schedule. It stays inactive until you've built its graph."
-                >
-                    {WORKFLOW_TRIGGERS.map((t) => (
-                        <MenuItem key={t} value={t}>
-                            {TRIGGER_LABEL[t]}
-                        </MenuItem>
-                    ))}
-                </TextField>
+                    hint={"A scheduled or on-ready workflow starts itself; you can change this any time from the workflow's schedule. It stays inactive until you've built its graph."}
+                    onChange={(v) => setTrigger(v as WorkflowTrigger)}
+                    options={WORKFLOW_TRIGGERS.map((t) => (
+                        ({
+                            value: t,
+                            label: TRIGGER_LABEL[t]
+                        })
+                    ))} />
             )}
 
             {missing.length > 0 && (

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
 import LinearProgress from '@mui/material/LinearProgress';
 import Radio from '@mui/material/Radio';
 import { useQueryClient } from '@tanstack/react-query';
@@ -21,6 +20,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 const MONO = '"JetBrains Mono", monospace';
 // Stable default, so `repos` keeps its identity while the query loads.
@@ -294,10 +295,7 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
             </>}
             size="md">
 
-
             <ProjectChip project={project} displayId={displayId} repos={repos} />
-
-
 
             {view === 'confirm' && (
                 <>
@@ -451,24 +449,12 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                                             </Box>{' '}to confirm.
                                                                                     </SspartAlert>
                                     </Box>
-                                    <TextField
-                                        slotProps={{
-                                            htmlInput: {
-                                                'aria-label': 'Project name to confirm',
-                                            },
-                                        }}
-                                        fullWidth
-                                        size="small"
+                                    <SspartTextField
                                         value={confirmInput}
-                                        onChange={(e) => setConfirmInput(e.target.value)}
                                         placeholder={project.name}
-                                        sx={{
-                                            '& .MuiOutlinedInput-root': {
-                                                fontFamily: MONO,
-                                                fontSize: 13,
-                                            },
-                                        }}
-                                    />
+                                        onChange={setConfirmInput}
+                                        aria-label='Project name to confirm'
+                                        mono />
                                 </Box>
                             )}
                         </Box>
@@ -501,8 +487,6 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                     </Box>
                 </>
             )}
-
-
 
             {view === 'deleting' && (
                 <>
@@ -640,8 +624,6 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                 </>
             )}
 
-
-
             {view === 'success' && (
                 <>
                     <Box
@@ -726,8 +708,6 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                     </Box>
                 </>
             )}
-
-
 
             {view === 'error' && (
                 <>
@@ -834,7 +814,6 @@ export function DeleteProjectModal({ open, project, displayId, onClose }: Props)
                     </Box>
                 </>
             )}
-
 
         </SspartDialog>
     );

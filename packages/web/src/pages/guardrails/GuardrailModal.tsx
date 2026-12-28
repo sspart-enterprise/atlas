@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
 import {
     GUARDRAIL_CATEGORIES,
     GUARDRAIL_CATEGORY_META,
@@ -22,6 +21,8 @@ import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 interface Props {
     open: boolean;
@@ -134,125 +135,121 @@ export function GuardrailModal({
                     </SspartButton>
             </>}
         >
-                <SectionLabel>Category</SectionLabel>
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mb: 2 }}>
-                    {GUARDRAIL_CATEGORIES.map((cat) => {
-                        const meta = GUARDRAIL_CATEGORY_META[cat];
-                        const selected = cat === category;
-                        return (
-                            <ButtonBase
-                                key={cat}
-                                aria-pressed={selected}
-                                onClick={() => setCategory(cat)}
-                                sx={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: 0.75,
-                                    px: 1,
-                                    py: 0.625,
-                                    borderRadius: '8px',
-                                    border: `1px solid ${selected ? COLOR.text.primary : COLOR.border.base}`,
-                                    bgcolor: selected ? COLOR.text.primary : COLOR.bg.elevated,
-                                    color: selected ? COLOR.text.inverse : COLOR.text.primary,
-                                    cursor: 'pointer',
-                                    transition: 'all 120ms ease',
-                                    '&:hover': {
-                                        borderColor: selected
-                                            ? COLOR.text.primary
-                                            : COLOR.border.control,
-                                    },
-                                }}
+            <SectionLabel>Category</SectionLabel>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mb: 2 }}>
+                {GUARDRAIL_CATEGORIES.map((cat) => {
+                    const meta = GUARDRAIL_CATEGORY_META[cat];
+                    const selected = cat === category;
+                    return (
+                        <ButtonBase
+                            key={cat}
+                            aria-pressed={selected}
+                            onClick={() => setCategory(cat)}
+                            sx={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 0.75,
+                                px: 1,
+                                py: 0.625,
+                                borderRadius: '8px',
+                                border: `1px solid ${selected ? COLOR.text.primary : COLOR.border.base}`,
+                                bgcolor: selected ? COLOR.text.primary : COLOR.bg.elevated,
+                                color: selected ? COLOR.text.inverse : COLOR.text.primary,
+                                cursor: 'pointer',
+                                transition: 'all 120ms ease',
+                                '&:hover': {
+                                    borderColor: selected
+                                        ? COLOR.text.primary
+                                        : COLOR.border.control,
+                                },
+                            }}
+                        >
+                            <SspartIcon name={iconFor(meta.icon)} size={14} />
+                            <Typography
+                                sx={{ fontSize: 12, fontWeight: 500, color: 'inherit' }}
                             >
-                                <SspartIcon name={iconFor(meta.icon)} size={14} />
-                                <Typography
-                                    sx={{ fontSize: 12, fontWeight: 500, color: 'inherit' }}
-                                >
-                                    {meta.label}
-                                </Typography>
-                            </ButtonBase>
-                        );
-                    })}
-                </Box>
+                                {meta.label}
+                            </Typography>
+                        </ButtonBase>
+                    );
+                })}
+            </Box>
 
-                <TextField
-                    fullWidth
-                    size="small"
+            <Box sx={{ mb: 2 }}>
+                <SspartTextField
                     required
                     label="Rule"
                     value={ruleText}
-                    onChange={(e) => setRuleText(e.target.value)}
                     placeholder="Never run database migrations on production branches."
-                    helperText="Wrap commands or env names in backticks for monospace."
-                    sx={{ mb: 2 }}
-                />
+                    hint="Wrap commands or env names in backticks for monospace."
+                    onChange={setRuleText} />
+            </Box>
 
-                <TextField
-                    fullWidth
+            <Box sx={{ mb: 2 }}>
+                <SspartTextField
                     multiline
                     minRows={2}
                     maxRows={4}
-                    size="small"
                     label="Detail"
                     value={detail}
-                    onChange={(e) => setDetail(e.target.value)}
                     placeholder="One-line context, exception, or where the check fires."
-                    helperText="Optional"
-                    sx={{ mb: 2 }}
-                />
+                    hint="Optional"
+                    onChange={setDetail} />
+            </Box>
 
-                <SectionLabel>Severity</SectionLabel>
-                <Box
-                    sx={{
-                        display: 'grid',
-                        gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' },
-                        gap: 1,
-                        mb: 1,
-                    }}
-                >
-                    {GUARDRAIL_SEVERITIES.map((sev) => {
-                        const selected = severity === sev;
-                        return (
-                            <ButtonBase
-                                key={sev}
-                                aria-pressed={selected}
-                                onClick={() => setSeverity(sev)}
+            <SectionLabel>Severity</SectionLabel>
+            <Box
+                sx={{
+                    display: 'grid',
+                    gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' },
+                    gap: 1,
+                    mb: 1,
+                }}
+            >
+                {GUARDRAIL_SEVERITIES.map((sev) => {
+                    const selected = severity === sev;
+                    return (
+                        <ButtonBase
+                            key={sev}
+                            aria-pressed={selected}
+                            onClick={() => setSeverity(sev)}
+                            sx={{
+                                display: 'block',
+                                textAlign: 'left',
+                                border: `2px solid ${selected ? COLOR.text.primary : COLOR.border.base}`,
+                                borderRadius: '10px',
+                                p: 1.25,
+                                cursor: 'pointer',
+                                bgcolor: selected ? COLOR.neutral.bg : COLOR.bg.elevated,
+                                transition: 'all 120ms ease',
+                            }}
+                        >
+                            <GuardrailSeverityChip severity={sev} />
+                            <Typography
                                 sx={{
-                                    display: 'block',
-                                    textAlign: 'left',
-                                    border: `2px solid ${selected ? COLOR.text.primary : COLOR.border.base}`,
-                                    borderRadius: '10px',
-                                    p: 1.25,
-                                    cursor: 'pointer',
-                                    bgcolor: selected ? COLOR.neutral.bg : COLOR.bg.elevated,
-                                    transition: 'all 120ms ease',
+                                    fontSize: 12,
+                                    color: COLOR.text.secondary,
+                                    mt: 0.5,
+                                    lineHeight: 1.4,
                                 }}
                             >
-                                <GuardrailSeverityChip severity={sev} />
-                                <Typography
-                                    sx={{
-                                        fontSize: 12,
-                                        color: COLOR.text.secondary,
-                                        mt: 0.5,
-                                        lineHeight: 1.4,
-                                    }}
-                                >
-                                    {GUARDRAIL_SEVERITY_META[sev].description}
-                                </Typography>
-                            </ButtonBase>
-                        );
-                    })}
-                </Box>
+                                {GUARDRAIL_SEVERITY_META[sev].description}
+                            </Typography>
+                        </ButtonBase>
+                    );
+                })}
+            </Box>
 
-                {error && (
-                    <Box
-                        sx={{
-                            mt: 1
-                        }}>
-                        <SspartAlert tone="error">
-                            {error}
-                        </SspartAlert>
-                    </Box>
-                )}
+            {error && (
+                <Box
+                    sx={{
+                        mt: 1
+                    }}>
+                    <SspartAlert tone="error">
+                        {error}
+                    </SspartAlert>
+                </Box>
+            )}
 
             <SspartDialog
                 open={confirmDeleteOpen}

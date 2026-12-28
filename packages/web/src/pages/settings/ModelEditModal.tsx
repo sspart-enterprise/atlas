@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { ICliModel, AgentCli } from '@atlas/shared';
 import { useCreateCliModel, useUpdateCliModel } from '../../hooks/useCliModels.js';
@@ -9,7 +8,7 @@ import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartDialog } from '@sspart/ui/overlays';
 
-const MONO = '"JetBrains Mono", monospace';
+import { SspartTextField } from '@sspart/ui/inputs';
 
 // Example of each CLI's naming convention — Claude uses hyphens, Copilot dots,
 // Ollama `name:tag`. The placeholder is the only hint the Owner gets about the
@@ -117,25 +116,16 @@ export function ModelEditModal({ open, onClose, cli, cliLabel, model }: Props) {
                     >
                         Model name
                     </Typography>
-                    <TextField
-                        fullWidth
-                        size="small"
+                    <SspartTextField
                         value={name}
-                        onChange={(e) => setName(e.target.value)}
                         disabled={isEdit}
                         placeholder={MODEL_NAME_PLACEHOLDER[cli]}
-                        slotProps={{
-                            htmlInput: {
-                                'aria-label': 'Model name',
-                                style: { fontFamily: MONO },
-                            },
-                        }}
-                        helperText={
-                            isEdit
-                                ? 'Model name is locked. Remove and add again to rename.'
-                                : undefined
-                        }
-                    />
+                        hint={isEdit
+                            ? 'Model name is locked. Remove and add again to rename.'
+                            : undefined}
+                        onChange={setName}
+                        aria-label='Model name'
+                        mono />
                 </Box>
                 <Box>
                     <Typography
@@ -148,17 +138,14 @@ export function ModelEditModal({ open, onClose, cli, cliLabel, model }: Props) {
                     >
                         Note
                     </Typography>
-                    <TextField
-                        slotProps={{ htmlInput: { 'aria-label': 'Note' } }}
-                        fullWidth
-                        size="small"
+                    <SspartTextField
                         value={note}
-                        onChange={(e) => setNote(e.target.value)}
                         placeholder="Optional — e.g. 'Best for plans'"
                         multiline
                         minRows={2}
                         maxRows={4}
-                    />
+                        onChange={setNote}
+                        aria-label='Note' />
                 </Box>
             </Box>
         </SspartDialog>

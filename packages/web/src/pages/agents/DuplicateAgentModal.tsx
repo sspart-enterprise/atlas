@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import type { IAgent } from '@atlas/shared';
@@ -18,6 +17,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 const MONO = font.mono;
 
@@ -145,7 +146,6 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                 {view === 'error' && 'The server rejected the duplicate request.'}
             </>}>
 
-
             <Box
                 sx={{
                     display: 'flex',
@@ -224,8 +224,6 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                 </Box>
             </Box>
 
-
-
             {view === 'confirm' && (
                 <>
                     <Typography
@@ -238,18 +236,12 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                     >
                         New agent name
                     </Typography>
-                    <TextField
-                        slotProps={{ htmlInput: { 'aria-label': 'New agent name' } }}
-                        fullWidth
-                        size="small"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        autoFocus
+                    <Box
                         sx={{
-                            '& .MuiOutlinedInput-root': { fontSize: 13.5 },
-                            mb: 0.75,
-                        }}
-                    />
+                            mb: 0.75
+                        }}>
+                        <SspartTextField value={name} autoFocus onChange={setName} aria-label='New agent name' />
+                    </Box>
                     <Box
                         sx={{
                             display: 'flex',
@@ -332,8 +324,6 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                 </>
             )}
 
-
-
             {view === 'submitting' && (
                 <Box
                     sx={{
@@ -360,8 +350,6 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                 </Box>
             )}
 
-
-
             {view === 'success' && (
                 <Box sx={{ mt: 1.5 }}>
                     <SspartAlert tone='success' icon='check-circle'>
@@ -381,8 +369,6 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                 </Box>
             )}
 
-
-
             {view === 'error' && (
                 <Box sx={{ mt: 1.5 }}>
                     <SspartAlert tone="error" icon='alert'>
@@ -401,7 +387,6 @@ export function DuplicateAgentModal({ open, agent, existingIds, onClose }: Props
                     </Box>
                 </Box>
             )}
-
 
         </SspartDialog>
     );

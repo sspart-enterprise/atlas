@@ -3,7 +3,6 @@ import { useState, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
 import {
     STATUS_LABELS,
     type IActivityItem,
@@ -30,6 +29,8 @@ import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 import { SspartTooltip } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 interface Props {
     issueType: IssueType;
@@ -292,27 +293,14 @@ function CommentRow({
                                 />
                             </Box>
                         ) : (
-                            <TextField
+                            <SspartTextField
                                 multiline
                                 minRows={isAgent ? 4 : 2}
                                 autoFocus
-                                fullWidth
                                 value={draft}
-                                onChange={(e) => setDraft(e.target.value)}
-                                slotProps={{
-                                    htmlInput: { 'aria-label': 'Edit comment' },
-                                    input: {
-                                        sx: {
-                                            fontSize: 13,
-                                            lineHeight: 1.6,
-                                            color: COLOR.text.secondary,
-                                            fontFamily: isAgent
-                                                ? '"JetBrains Mono", monospace'
-                                                : '"Inter", system-ui, sans-serif',
-                                        },
-                                    },
-                                }}
-                            />
+                                onChange={setDraft}
+                                aria-label='Edit comment'
+                                mono />
                         )}
                         <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 0.5 }}>
                             <SspartButton
@@ -867,29 +855,16 @@ export function ConversationCard({
 
             {canComment && (
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-                    <TextField
+                    <SspartTextField
                         multiline
                         minRows={2}
-                        fullWidth
                         placeholder="Comment on this item…"
                         value={draft}
-                        onChange={(e) => setDraft(e.target.value)}
-                        helperText={
-                            resumesWorkflow
-                                ? 'Replying continues the waiting workflow run.'
-                                : undefined
-                        }
-                        slotProps={{
-                            htmlInput: { 'aria-label': 'Comment' },
-                            input: {
-                                sx: {
-                                    fontSize: 13,
-                                    color: COLOR.text.secondary,
-                                    fontFamily: '"Inter", system-ui, sans-serif',
-                                },
-                            },
-                        }}
-                    />
+                        hint={resumesWorkflow
+                            ? 'Replying continues the waiting workflow run.'
+                            : undefined}
+                        onChange={setDraft}
+                        aria-label='Comment' />
                     <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
                         <SspartButton
                             onClick={() => void submit()}

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { ConfirmActionModal } from './ConfirmActionModal.js';
 import { SspartButton } from '@sspart/ui/button';
@@ -8,6 +7,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 // Phase 1.5b — shared add/edit modal for guardrail SCRIPTS.
 // Used by both Atlas-level and project-level Scripts tabs.
@@ -177,28 +178,17 @@ export function ScriptModal({
                 </Box>
             ) : null}
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
-                <TextField
+                <SspartTextField
                     label="Slug (id)"
                     value={id}
-                    onChange={(e) => setId(e.target.value)}
-                    fullWidth
                     required
                     autoFocus={!isEdit}
                     disabled={submitting || isEdit}
-                    helperText={
-                        isEdit
-                            ? 'Slug is immutable. Agent prompts reference this exact id (e.g. `check-<slug>.sh <itemId>`).'
-                            : 'Lowercase kebab-case (a-z, 0-9, hyphens). Agent prompts reference this exact id (e.g. `check-<slug>.sh <itemId>`).'
-                    }
-                    slotProps={{
-                        input: {
-                            sx: {
-                                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                                fontSize: 13,
-                            },
-                        },
-                    }}
-                />
+                    hint={isEdit
+                        ? 'Slug is immutable. Agent prompts reference this exact id (e.g. `check-<slug>.sh <itemId>`).'
+                        : 'Lowercase kebab-case (a-z, 0-9, hyphens). Agent prompts reference this exact id (e.g. `check-<slug>.sh <itemId>`).'}
+                    onChange={setId}
+                    mono />
                 {!isEdit && slugSuggestions ? (
                     <Box>
                         <Typography
@@ -230,30 +220,24 @@ export function ScriptModal({
                         </Box>
                     </Box>
                 ) : null}
-                <TextField
+                <SspartTextField
                     label="Name"
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    fullWidth
                     autoFocus={isEdit}
                     required
                     disabled={submitting}
-                />
-                <TextField
+                    onChange={setName} />
+                <SspartTextField
                     label="Description (optional)"
                     value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    fullWidth
                     multiline
                     minRows={2}
                     maxRows={5}
                     disabled={submitting}
-                />
-                <TextField
+                    onChange={setDescription} />
+                <SspartTextField
                     label=".sh body (POSIX)"
                     value={bodySh}
-                    onChange={(e) => setBodySh(e.target.value)}
-                    fullWidth
                     required
                     multiline
                     minRows={10}
@@ -262,20 +246,11 @@ export function ScriptModal({
                         '#!/usr/bin/env bash\nset -eu\n# exit 0 on pass, exit 1 on violation\n'
                     }
                     disabled={submitting}
-                    slotProps={{
-                        input: {
-                            sx: {
-                                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                                fontSize: 13,
-                            },
-                        },
-                    }}
-                />
-                <TextField
+                    onChange={setBodySh}
+                    mono />
+                <SspartTextField
                     label=".ps1 body (Windows PowerShell)"
                     value={bodyPs1}
-                    onChange={(e) => setBodyPs1(e.target.value)}
-                    fullWidth
                     required
                     multiline
                     minRows={10}
@@ -284,15 +259,8 @@ export function ScriptModal({
                         "$ErrorActionPreference = 'Stop'\n# exit 0 on pass, exit 1 on violation\n"
                     }
                     disabled={submitting}
-                    slotProps={{
-                        input: {
-                            sx: {
-                                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                                fontSize: 13,
-                            },
-                        },
-                    }}
-                />
+                    onChange={setBodyPs1}
+                    mono />
             </Box>
             <ConfirmActionModal
                 open={confirmDeleteOpen}

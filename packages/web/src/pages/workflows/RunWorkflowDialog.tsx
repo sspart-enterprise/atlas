@@ -1,7 +1,5 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
 import Typography from '@mui/material/Typography';
 import type { IWorkflow } from '@atlas/shared';
 import { useIssues } from '../../hooks/useIssues.js';
@@ -11,6 +9,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartSelect } from '@sspart/ui/inputs';
 
 interface ReadyItem {
     id: string;
@@ -72,21 +72,17 @@ export function RunWorkflowDialog({
                     {start.isPending ? 'Starting…' : 'Start run'}
                 </SspartButton>
             </>}>
-            <TextField
-                select
+            <SspartSelect
                 label="Ready task"
                 value={itemId}
-                onChange={(e) => setItemId(e.target.value)}
                 disabled={isLoading}
-                fullWidth
-            >
-                {items.map((i) => (
-                    <MenuItem key={i.id} value={i.id}>
-                        {i.id}{' '}—{' '}{i.title}
-                        {i.queued ? ' (queued here)' : ''}
-                    </MenuItem>
-                ))}
-            </TextField>
+                onChange={setItemId}
+                options={items.map((i) => (
+                    ({
+                        value: i.id,
+                        label: `${i.id} — ${i.title}${i.queued ? ' (queued here)' : ''}`
+                    })
+                ))} />
             {!isLoading && items.length === 0 && (
                 <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
                     No ready tasks in this project. Move a task to Ready to run it here.

@@ -2,10 +2,8 @@ import { useState } from 'react';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
-import FormControlLabel from '@mui/material/FormControlLabel';
 import Link from '@mui/material/Link';
 import MenuItem from '@mui/material/MenuItem';
-import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { ILinearSource, IProject } from '@atlas/shared';
@@ -41,6 +39,7 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
+import { SspartSelect, SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
 const ASSIGNED_TO_ME = '{"assignee":{"isMe":{"eq":true}}}';
 const FILTER_DOCS = 'https://linear.app/developers/filtering';
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
@@ -374,16 +373,14 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
                     {setKey.isPending ? 'Saving…' : 'Connect'}
                 </SspartButton>
             </>}>
-            <TextField
+            <SspartTextField
                 label="API key"
                 type="password"
                 autoComplete="off"
                 value={key}
-                onChange={(e) => setKeyText(e.target.value)}
-                helperText="A Linear personal API key from Settings → Security & access. Comments appear as its owner."
-                fullWidth
                 autoFocus
-            />
+                hint="A Linear personal API key from Settings → Security & access. Comments appear as its owner."
+                onChange={setKeyText} />
             {error && <SspartAlert tone="error">{error}</SspartAlert>}
         </SspartDialog>
     );
@@ -450,22 +447,18 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                 </SspartButton>
             </>}>
             {!source && (
-                <TextField
-                    select
+                <SspartSelect
                     label="Team"
                     value={effectiveTeam}
-                    onChange={(e) => setTeamId(e.target.value)}
-                    fullWidth
                     disabled={teams.isLoading}
-                    error={Boolean(teams.error)}
-                    helperText={teams.error ? errText(teams.error, 'Could not load the teams') : undefined}
-                >
-                    {(teams.data ?? []).map((t) => (
-                        <MenuItem key={t.id} value={t.id}>
-                            {t.key}{' '}·{' '}{t.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
+                    error={teams.error ? errText(teams.error, 'Could not load the teams') : null}
+                    onChange={setTeamId}
+                    options={(teams.data ?? []).map((t) => (
+                        ({
+                            value: t.id,
+                            label: `${t.key} · ${t.name}`
+                        })
+                    ))} />
             )}
             <Autocomplete
                 multiple
@@ -520,18 +513,24 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                     </MenuItem>
                 ))}
             </TextField>
-            <TextField select label="Workflow" value={workflowId} onChange={(e) => setWorkflowId(e.target.value)} fullWidth>
-                <MenuItem value="">No workflow (leave Tasks as Draft)</MenuItem>
-                {options.map((w) => (
-                    <MenuItem key={w.id} value={w.id}>
-                        {w.name}
-                    </MenuItem>
-                ))}
-            </TextField>
-            <FormControlLabel
-                control={<Switch checked={personal} onChange={(e) => setPersonal(e.target.checked)} />}
+            <SspartSelect
+                label="Workflow"
+                value={workflowId}
+                onChange={setWorkflowId}
+                options={[{
+                    value: "",
+                    label: 'No workflow (leave Tasks as Draft)'
+                }, ...options.map((w) => (
+                    ({
+                        value: w.id,
+                        label: w.name
+                    })
+                ))]} />
+            <SspartSwitch
+                size='small'
                 label="Personal: each member adds their own filter, run as them"
-            />
+                checked={personal}
+                onChange={setPersonal} />
             {error && <SspartAlert tone="error">{error}</SspartAlert>}
         </SspartDialog>
     );

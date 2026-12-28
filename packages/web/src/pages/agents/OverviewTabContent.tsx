@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
 import { AGENT_CLIS, type IAgent } from '@atlas/shared';
@@ -21,6 +20,8 @@ import { QualityChecklistCard } from './QualityChecklistCard.js';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartTooltip } from '@sspart/ui/feedback';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 interface Props {
     agent: IAgent;
@@ -91,15 +92,12 @@ export function OverviewTabContent({ agent, view }: Props) {
             <FormSection label="Description">
                 {editingDescription ? (
                     <Box>
-                        <TextField
-                            slotProps={{ htmlInput: { 'aria-label': 'Description' } }}
-                            fullWidth
+                        <SspartTextField
                             multiline
                             minRows={3}
                             value={description}
-                            onChange={(e) => setDescription(e.target.value)}
-                            sx={{ '& .MuiOutlinedInput-root': { fontSize: 13.5 } }}
-                        />
+                            onChange={setDescription}
+                            aria-label='Description' />
                         <Box
                             sx={{ display: 'flex', gap: 0.75, justifyContent: 'flex-end', mt: 0.75 }}
                         >
@@ -300,30 +298,24 @@ function RoleSection({ agent }: { agent: IAgent }) {
     return (
         <FormSection label="Role">
             <FormRow label="Designation">
-                <TextField
-                    slotProps={{ htmlInput: { 'aria-label': 'Designation' } }}
-                    size="small"
-                    fullWidth
+                <SspartTextField
                     value={designation}
-                    onChange={(e) => setDesignation(e.target.value)}
                     placeholder="e.g. Product Owner"
-                    helperText="Human-readable role shown next to the agent name."
-                />
+                    hint="Human-readable role shown next to the agent name."
+                    onChange={setDesignation}
+                    aria-label='Designation' />
             </FormRow>
 
             <FormRow label="Memory cadence">
-                <TextField
-                    size="small"
+                <SspartTextField
                     type="number"
-                    value={memoryCadence}
-                    onChange={(e) =>
-                        setMemoryCadence(Math.max(1, Math.min(100, Number(e.target.value) || 1)))
-                    }
-                    helperText="Runs between automatic memory regenerations (errors count double). Owner [lesson:] markers trigger high-signal regen regardless."
-                    slotProps={{
-                        htmlInput: { min: 1, max: 100, 'aria-label': 'Memory cadence' },
-                    }}
-                />
+                    value={String(memoryCadence)}
+                    hint="Runs between automatic memory regenerations (errors count double). Owner [lesson:] markers trigger high-signal regen regardless."
+                    onChange={(v) =>
+                        setMemoryCadence(Math.max(1, Math.min(100, Number(v) || 1)))}
+                    min={1}
+                    max={100}
+                    aria-label='Memory cadence' />
             </FormRow>
 
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1 }}>

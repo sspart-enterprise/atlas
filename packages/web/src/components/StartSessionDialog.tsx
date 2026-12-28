@@ -26,6 +26,8 @@ import { SspartButton } from '@sspart/ui/button';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
+import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
+
 interface ItemPickerOption {
     id: string;
     title: string;
@@ -186,12 +188,9 @@ export function StartSessionDialog({
                 </SspartButton>
             </>}>
 
-
             {runnerMode && (
                 <RunnerPicker value={runnerId} onChange={setRunnerId} disabled={isPending} />
             )}
-
-
 
             <Box sx={{ mb: 1.5 }}>
                 <Typography
@@ -220,8 +219,6 @@ export function StartSessionDialog({
                 </ToggleButtonGroup>
             </Box>
 
-
-
             <Box
                 sx={{
                     display: 'grid',
@@ -231,45 +228,37 @@ export function StartSessionDialog({
                     mb: 1.5,
                 }}
             >
-                <TextField
-                    select
-                    size="small"
+                <SspartSelect
                     label="Project"
                     value={projectId}
-                    onChange={(e) => {
-                        setProjectId(e.target.value);
+                    required
+                    autoFocus
+                    disabled={isPending}
+                    onChange={(v) => {
+                        setProjectId(v);
                         setRepoId('');
                         setItemId('');
                     }}
-                    required
-                    fullWidth
-                    autoFocus
-                    disabled={isPending}
-                >
-                    {projects.map((p) => (
-                        <MenuItem key={p.id} value={p.id}>
-                            {p.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
+                    options={projects.map((p) => (
+                        ({
+                            value: p.id,
+                            label: p.name
+                        })
+                    ))} />
                 {repos.length > 1 && (
-                    <TextField
-                        select
-                        size="small"
+                    <SspartSelect
                         label="Repo"
                         value={effectiveRepoId}
-                        onChange={(e) => setRepoId(e.target.value)}
                         required
-                        fullWidth
                         disabled={isPending}
-                        helperText="Which repo this terminal opens on"
-                    >
-                        {repos.map((r) => (
-                            <MenuItem key={r.id} value={r.id}>
-                                {r.name}
-                            </MenuItem>
-                        ))}
-                    </TextField>
+                        hint="Which repo this terminal opens on"
+                        onChange={setRepoId}
+                        options={repos.map((r) => (
+                            ({
+                                value: r.id,
+                                label: r.name
+                            })
+                        ))} />
                 )}
                 <TextField
                     select
@@ -292,8 +281,6 @@ export function StartSessionDialog({
                     )}
                 </TextField>
             </Box>
-
-
 
             <Box sx={{ mb: 1.5 }}>
                 <Autocomplete<ItemPickerOption>
@@ -319,8 +306,6 @@ export function StartSessionDialog({
                 />
             </Box>
 
-
-
             <Box
                 sx={{
                     display: 'grid',
@@ -330,43 +315,31 @@ export function StartSessionDialog({
                     mb: 1.5,
                 }}
             >
-                <TextField
-                    size="small"
+                <SspartTextField
                     label="Title (optional)"
                     value={title}
-                    onChange={(e) => setTitle(e.target.value)}
                     placeholder="Defaults to Session <short-id>"
-                    fullWidth
                     disabled={isPending}
-                />
-                <TextField
-                    size="small"
+                    onChange={setTitle} />
+                <SspartTextField
                     label="Branch name (optional)"
                     value={branchName}
-                    onChange={(e) => setBranchName(e.target.value)}
                     placeholder="<prefix>/terminal/<short-id>"
-                    helperText="Leave empty to auto-generate with the project's branch prefix."
-                    fullWidth
                     disabled={isPending}
-                />
+                    hint={"Leave empty to auto-generate with the project's branch prefix."}
+                    onChange={setBranchName} />
             </Box>
 
-
-
-            <TextField
-                size="small"
+            <SspartTextField
                 label="Initial prompt (optional)"
                 value={initialPrompt}
-                onChange={(e) => setInitialPrompt(e.target.value)}
                 placeholder="e.g. What files are in this repo?"
-                helperText="Typed into the PTY after the welcome screen renders."
                 multiline
                 minRows={2}
                 maxRows={6}
-                fullWidth
                 disabled={isPending}
-            />
-
+                hint="Typed into the PTY after the welcome screen renders."
+                onChange={setInitialPrompt} />
 
         </SspartDialog>
     );

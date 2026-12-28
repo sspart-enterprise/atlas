@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { BRANCH_PREFIX_RE_SOURCE, type IProject } from '@atlas/shared';
 import { useUpdateProject } from '../../hooks/useProjects.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 interface Props {
     project: IProject;
@@ -51,18 +52,14 @@ export function BranchPrefixCard({ project }: Props) {
                 . Existing branches keep their names.
             </Typography>
             <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'flex-start' }}>
-                <TextField
-                    label="Branch prefix"
-                    size="small"
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value.trim())}
-                    error={!valid || error !== null}
-                    helperText={
-                        !valid ? 'Lowercase letters, digits, ".", "_" or "-"; no slash' : error
-                    }
-                    disabled={update.isPending}
-                    sx={{ minWidth: 280 }}
-                />
+                <Box sx={{ minWidth: 280 }}>
+                    <SspartTextField
+                        label="Branch prefix"
+                        value={draft}
+                        disabled={update.isPending}
+                        error={!valid ? 'Lowercase letters, digits, ".", "_" or "-"; no slash' : error}
+                        onChange={(v) => setDraft(v.trim())} />
+                </Box>
                 <SspartButton
                     onClick={() => void save()}
                     disabled={!dirty || !valid || update.isPending}>

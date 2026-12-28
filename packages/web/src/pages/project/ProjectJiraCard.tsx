@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import FormControlLabel from '@mui/material/FormControlLabel';
 import MenuItem from '@mui/material/MenuItem';
-import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IJiraSource, IProject } from '@atlas/shared';
@@ -34,6 +32,9 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert, SspartTooltip } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
+
+
+import { SspartSelect, SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
 
 
 const MONO = '"JetBrains Mono", monospace';
@@ -408,45 +409,36 @@ function JiraSourceDialog({
                     {busy ? 'Saving…' : 'Save'}
                 </SspartButton>
             </>}>
-            <TextField
+            <SspartTextField
                 label="JQL"
                 value={jql}
-                onChange={(e) => setJql(e.target.value)}
                 multiline
                 minRows={2}
-                fullWidth
                 placeholder="project = ATL AND labels = api"
-                slotProps={{ htmlInput: { style: { fontFamily: MONO, fontSize: 13 } } }}
-                helperText={
-                    personal
-                        ? 'The scope every member’s own query runs inside; it imports nothing by itself.'
-                        : 'Issues this query returns become Tasks in this project.'
-                }
-            />
-            <FormControlLabel
-                control={
-                    <Switch
-                        checked={personal}
-                        onChange={(e) => setPersonal(e.target.checked)}
-                    />
-                }
+                hint={personal
+                    ? 'The scope every member’s own query runs inside; it imports nothing by itself.'
+                    : 'Issues this query returns become Tasks in this project.'}
+                onChange={setJql}
+                mono />
+            <SspartSwitch
+                size='small'
                 label="Personal — each member adds their own query"
-            />
-            <TextField
-                select
+                checked={personal}
+                onChange={setPersonal} />
+            <SspartSelect
                 label="Workflow"
                 value={workflowId}
-                onChange={(e) => setWorkflowId(e.target.value)}
-                fullWidth
-                helperText="Leave empty to review each Task before it runs."
-            >
-                <MenuItem value="">No workflow</MenuItem>
-                {options.map((w) => (
-                    <MenuItem key={w.id} value={w.id}>
-                        {w.name}
-                    </MenuItem>
-                ))}
-            </TextField>
+                hint="Leave empty to review each Task before it runs."
+                onChange={setWorkflowId}
+                options={[{
+                    value: "",
+                    label: 'No workflow'
+                }, ...options.map((w) => (
+                    ({
+                        value: w.id,
+                        label: w.name
+                    })
+                ))]} />
             <TextField
                 select
                 label="Repos"

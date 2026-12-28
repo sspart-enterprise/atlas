@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
 import FormControl from '@mui/material/FormControl';
@@ -28,6 +27,8 @@ import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 const PRIORITY_OPTIONS: Array<{ value: IssuePriority; label: string }> = [
     { value: 'low', label: 'Low' },
@@ -256,29 +257,15 @@ export function TaskNew() {
                     >
                         Title
                     </Typography>
-                    <TextField
-                        fullWidth
+                    <SspartTextField
                         required
-                        // The visual label is a standalone <Typography>, so it
-                        // is not associated with the input — every control on
-                        // this form had NO accessible name. Screen readers
-                        // announced ten unlabelled fields, and
-                        // `getByLabel(/^Title/)` found nothing.
-                        slotProps={{ htmlInput: { 'aria-label': 'Title' } }}
                         value={title}
-                        onChange={(e) => setTitle(e.target.value)}
-                        onBlur={() => touch('title')}
-                        error={Boolean(showError('title'))}
-                        helperText={showError('title')}
                         placeholder="e.g. Refund automation"
                         autoFocus
-                        sx={{
-                            '& .MuiOutlinedInput-root': {
-                                fontSize: 14,
-                                background: COLOR.bg.elevated,
-                            },
-                        }}
-                    />
+                        error={showError('title')}
+                        onChange={setTitle}
+                        onBlur={() => touch('title')}
+                        aria-label='Title' />
                 </Box>
 
                 <Box sx={{ mb: 2 }}>
@@ -299,26 +286,17 @@ export function TaskNew() {
                             know
                         </Box>
                     </Typography>
-                    <TextField
-                        fullWidth
+                    <SspartTextField
                         required
                         multiline
                         minRows={4}
                         maxRows={10}
-                        slotProps={{ htmlInput: { 'aria-label': 'Description' } }}
                         value={description}
-                        onChange={(e) => setDescription(e.target.value)}
-                        onBlur={() => touch('description')}
-                        error={Boolean(showError('description'))}
-                        helperText={showError('description')}
                         placeholder="Refunds today are manual: support reviews each request, posts a Stripe refund, and emails the customer…"
-                        sx={{
-                            '& .MuiOutlinedInput-root': {
-                                fontSize: 13,
-                                background: COLOR.bg.elevated,
-                            },
-                        }}
-                    />
+                        error={showError('description')}
+                        onChange={setDescription}
+                        onBlur={() => touch('description')}
+                        aria-label='Description' />
                 </Box>
 
                 <Box

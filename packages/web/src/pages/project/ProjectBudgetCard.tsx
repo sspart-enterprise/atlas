@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IBudget } from '@atlas/shared';
 import { useProjectBudget, useSetProjectBudget } from '../../hooks/useBudgets.js';
@@ -10,6 +9,8 @@ import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 /** Project → Setup → Monthly budget. Only a project admin sees it, so no one else fetches it. */
 export function ProjectBudgetCard({ projectId }: { projectId: string }) {
@@ -53,18 +54,17 @@ function Form({ projectId, budget }: { projectId: string; budget: IBudget | null
                 </Typography>
             )}
             <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'flex-start' }}>
-                <TextField
-                    label="Monthly budget (USD)"
-                    type="number"
-                    size="small"
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    error={!valid || error !== null}
-                    helperText={!valid ? 'A positive amount, or empty for no cap' : error}
-                    disabled={set.isPending}
-                    slotProps={{ htmlInput: { min: 0, step: 'any' } }}
-                    sx={{ minWidth: 280 }}
-                />
+                <Box sx={{ minWidth: 280 }}>
+                    <SspartTextField
+                        label="Monthly budget (USD)"
+                        type="number"
+                        value={draft}
+                        disabled={set.isPending}
+                        error={!valid ? 'A positive amount, or empty for no cap' : error}
+                        onChange={setDraft}
+                        min={0}
+                        step='any' />
+                </Box>
                 {/* The Setup tab has other cards with a Save button; the name tells them apart. */}
                 <SspartButton
                     aria-label="Save budget"

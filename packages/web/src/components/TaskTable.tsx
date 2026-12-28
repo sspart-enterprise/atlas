@@ -2,7 +2,6 @@ import { memo, useCallback, useMemo, useState, type ChangeEvent } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import ButtonBase from '@mui/material/ButtonBase';
-import Checkbox from '@mui/material/Checkbox';
 import { useNavigate } from 'react-router-dom';
 import type { ITaskListItem, IProject } from '@atlas/shared';
 import { StatusChip } from './StatusChip.js';
@@ -21,6 +20,8 @@ import { useUserChips } from '../hooks/useTeam.js';
 import { SspartIcon } from '@sspart/ui/icon';
 
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartCheckbox } from '@sspart/ui/inputs';
 
 export type TaskTablePageSize = 20 | 50 | 100 | 'all';
 
@@ -125,13 +126,12 @@ const TaskRow = memo(function TaskRow({
         >
             {select &&
                 (select.enabled ? (
-                    <Checkbox
-                        size="small"
+                    <SspartCheckbox
+                        size='small'
+                        label={`Select ${row.id}`}
+                        hideLabel
                         checked={select.checked}
-                        onChange={() => select.onToggle(row.id)}
-                        slotProps={{ input: { 'aria-label': `Select ${row.id}` } }}
-                        sx={{ p: 0 }}
-                    />
+                        onChange={() => select.onToggle(row.id)} />
                 ) : (
                     <Box />
                 ))}

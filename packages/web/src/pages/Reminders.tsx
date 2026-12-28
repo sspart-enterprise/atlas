@@ -2,8 +2,6 @@ import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
-import Switch from '@mui/material/Switch';
-import FormControlLabel from '@mui/material/FormControlLabel';
 import DialogContentText from '@mui/material/DialogContentText';
 import type { IReminder, IReminderFire, ReminderChannel, ReminderStatus } from '@atlas/shared';
 import {
@@ -36,6 +34,8 @@ import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
 
 import { SspartDialog, SspartRowMenu, type SspartMenuItem } from '@sspart/ui/overlays';
+
+import { SspartSwitch } from '@sspart/ui/inputs';
 
 // Its form validates with the shared zod schema: kept out of the page's first-visit bundle.
 const NewReminderModal = lazyNamed(() => import('./reminders/NewReminderModal.js'), 'NewReminderModal');
@@ -170,23 +170,13 @@ export function Reminders() {
                             isFetching={isFetching || historyQuery.isFetching}
                             tooltipLabel="Refresh reminders"
                         />
-                        <FormControlLabel
+                        <SspartSwitch
+                            size='small'
                             // Phones: the short label keeps the switch beside the title.
-                            sx={{ mr: 0, ml: 0, gap: 0.5, whiteSpace: 'nowrap' }}
-                            control={
-                                <Switch
-                                    size="small"
-                                    checked={showHistory}
-                                    onChange={(e) => setShowHistory(e.target.checked)}
-                                    slotProps={{ input: { 'aria-label': 'Show history' } }}
-                                />
-                            }
-                            label={
-                                <Typography sx={{ fontSize: 13, color: COLOR.text.secondary }}>
-                                    {isMobile ? 'History' : 'Show history'}
-                                </Typography>
-                            }
-                        />
+                            label={isMobile ? 'History' : 'Show history'}
+                            aria-label="Show history"
+                            checked={showHistory}
+                            onChange={setShowHistory} />
                         <Box
                             sx={{
                                 display: { xs: 'none', md: 'inline-flex' }

@@ -6,7 +6,6 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IOrgSettings, IScimToken } from '@atlas/shared';
 import { ConfirmActionModal } from '../../components/ConfirmActionModal.js';
@@ -23,6 +22,8 @@ import Box from '@mui/material/Box';
 import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 function NewTokenDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     const create = useCreateScimToken();
@@ -74,14 +75,13 @@ function NewTokenDialog({ open, onClose }: { open: boolean; onClose: () => void 
                         create.mutate(label.trim());
                     }}
                 >
-                    <TextField
+                    <SspartTextField
                         label="Label"
                         required
                         autoFocus
                         value={label}
-                        onChange={(e) => setLabel(e.target.value)}
-                        slotProps={{ htmlInput: { maxLength: 100 } }}
-                    />
+                        onChange={setLabel}
+                        maxLength={100} />
                     {create.error && <SspartAlert tone="error">{create.error.message}</SspartAlert>}
                 </Stack>
             )}

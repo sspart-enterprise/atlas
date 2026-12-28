@@ -4,10 +4,7 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
-import Switch from '@mui/material/Switch';
 import Link from '@mui/material/Link';
-import Checkbox from '@mui/material/Checkbox';
-import FormControlLabel from '@mui/material/FormControlLabel';
 import {
     CONDITION_OPS,
     WORKFLOW_EXTRACT_MODES,
@@ -27,6 +24,8 @@ import type { IWfNodeData, WfNode } from './graph.js';
 import type { AgentSummary } from '../../api/types.js';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartCheckbox, SspartSelect, SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
 
 interface Props {
     workflow: IWorkflow;
@@ -98,17 +97,13 @@ function ToggleRow({
                 </Typography>
                 <Typography sx={{ fontSize: 11, color: COLOR.text.secondary }}>{sub}</Typography>
             </Box>
-            {/* G-010 — MUI 7 dropped `inputProps` on Switch; it is silently
-                ignored and the aria-label never reaches the input. Without
-                `slotProps.input` the accessible name falls through to the
-                wrapping label, so a screen reader reads the heading AND the
-                sub-text as one string. TextField still honours `inputProps`
-                in v7, which is why this was the only Switch affected. */}
-            <Switch
+            {/* Named by the heading alone; the row's label would read the help text too. */}
+            <SspartSwitch
+                size='small'
+                label={label}
+                hideLabel
                 checked={checked}
-                onChange={(_, v) => onChange(v)}
-                slotProps={{ input: { 'aria-label': label } }}
-            />
+                onChange={onChange} />
         </Box>
     );
 }
@@ -129,20 +124,16 @@ function AgentPanel({
     const agent = agents.find((a) => a.id === node.data.agent_id);
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-            <TextField
-                select
+            <SspartSelect
                 label="Agent"
-                size="small"
                 value={agent ? agent.id : ''}
-                onChange={(e) => onNodeData({ agent_id: e.target.value })}
-                fullWidth
-            >
-                {agents.map((a) => (
-                    <MenuItem key={a.id} value={a.id}>
-                        {a.name}
-                    </MenuItem>
-                ))}
-            </TextField>
+                onChange={(v) => onNodeData({ agent_id: v })}
+                options={agents.map((a) => (
+                    ({
+                        value: a.id,
+                        label: a.name
+                    })
+                ))} />
             {/* A paused agent is not a broken step — it is a step that will
                 park the run with no explanation. Creating a workflow no longer
                 silently re-activates the agents it names (that overrode a
@@ -184,29 +175,21 @@ function ScriptPanel({ node, onNodeData }: Pick<Props, 'onNodeData'> & { node: W
     const empty = (node.data.command ?? '').trim() === '';
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-            <TextField
-                size="small"
+            <SspartTextField
                 label="Name"
                 value={node.data.label ?? ''}
-                onChange={(e) => onNodeData({ label: e.target.value || undefined })}
-                helperText="Shown on the run page and in the output file's name"
-                fullWidth
-            />
-            <TextField
-                size="small"
+                hint={"Shown on the run page and in the output file's name"}
+                onChange={(v) => onNodeData({ label: v || undefined })} />
+            <SspartTextField
                 label="Command"
                 multiline
                 minRows={2}
                 maxRows={10}
                 value={node.data.command ?? ''}
-                onChange={(e) => onNodeData({ command: e.target.value })}
-                helperText={
-                    empty
-                        ? "Leave empty to use each repo's test command (project Setup tab)"
-                        : 'Runs in each repo of the Task, in its checkout'
-                }
-                fullWidth
-            />
+                hint={empty
+                    ? "Leave empty to use each repo's test command (project Setup tab)"
+                    : 'Runs in each repo of the Task, in its checkout'}
+                onChange={(v) => onNodeData({ command: v })} />
             <Explain>
                 You type the command, and Atlas runs it itself with no AI. Exit 0 takes the green
                 pass connection. Any other exit takes the red fail connection to the fixer, who
@@ -235,37 +218,26 @@ function SubtasksPanel({
     const dangling = node.data.sub_workflow_id != null && !picked;
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-            <TextField
-                select
+            <SspartSelect
                 label="Sub-workflow"
-                size="small"
-                error={dangling}
                 value={picked ? picked.id : ''}
-                onChange={(e) => onNodeData({ sub_workflow_id: e.target.value || undefined })}
-                helperText={
-                    dangling
-                        ? 'This step points at a workflow that is no longer in this project — pick one.'
-                        : subs.length === 0
-                          ? 'Create a workflow with the Sub-task workflow input first'
-                          : 'Runs once per sub-task'
-                }
-                fullWidth
-            >
-                {subs.map((w) => (
-                    <MenuItem key={w.id} value={w.id}>
-                        {w.name}
-                    </MenuItem>
-                ))}
-            </TextField>
-            <TextField
+                error={dangling ? 'This step points at a workflow that is no longer in this project — pick one.' : null}
+                hint={subs.length === 0
+                      ? 'Create a workflow with the Sub-task workflow input first'
+                      : 'Runs once per sub-task'}
+                onChange={(v) => onNodeData({ sub_workflow_id: v || undefined })}
+                options={subs.map((w) => (
+                    ({
+                        value: w.id,
+                        label: w.name
+                    })
+                ))} />
+            <SspartTextField
                 label="Label"
-                size="small"
                 value={node.data.label ?? ''}
-                onChange={(e) => onNodeData({ label: e.target.value || undefined })}
-                helperText="Only sub-tasks with this label. Empty: every sub-task no other Sub-tasks step claims"
-                slotProps={{ htmlInput: { maxLength: 40 } }}
-                fullWidth
-            />
+                hint="Only sub-tasks with this label. Empty: every sub-task no other Sub-tasks step claims"
+                onChange={(v) => onNodeData({ label: v || undefined })}
+                maxLength={40} />
             {picked && (
                 <Link component={RouterLink} to={`/workflows/${picked.id}`} sx={{ fontSize: 13 }}>
                     Open {picked.name}
@@ -359,28 +331,20 @@ function ForeachPanel({
     const repoName = (id: string) => repos.find((r) => r.id === id)?.name ?? id;
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-            <TextField
-                select
+            <SspartSelect
                 label="Loop workflow"
-                size="small"
-                error={dangling}
                 value={picked ? picked.id : ''}
-                onChange={(e) => onNodeData({ sub_workflow_id: e.target.value || undefined })}
-                helperText={
-                    dangling
-                        ? 'This step points at a workflow that is no longer a loop workflow in this project — pick one.'
-                        : loops.length === 0
-                          ? 'Create a workflow with the "Once per repo" input first'
-                          : 'Runs once per repo'
-                }
-                fullWidth
-            >
-                {loops.map((w) => (
-                    <MenuItem key={w.id} value={w.id}>
-                        {w.name}
-                    </MenuItem>
-                ))}
-            </TextField>
+                error={dangling ? 'This step points at a workflow that is no longer a loop workflow in this project — pick one.' : null}
+                hint={loops.length === 0
+                      ? 'Create a workflow with the "Once per repo" input first'
+                      : 'Runs once per repo'}
+                onChange={(v) => onNodeData({ sub_workflow_id: v || undefined })}
+                options={loops.map((w) => (
+                    ({
+                        value: w.id,
+                        label: w.name
+                    })
+                ))} />
             <Link
                 component={RouterLink}
                 to="/workflows?new=repo"
@@ -446,18 +410,12 @@ function ConditionPanel({ node, onNodeData }: Pick<Props, 'onNodeData'> & { node
     const error = parsed && 'error' in parsed ? parsed.error : null;
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-            <TextField
-                size="small"
+            <SspartTextField
                 label="Expression"
                 value={expression}
-                onChange={(e) => onNodeData({ expression: e.target.value })}
-                error={error !== null}
-                helperText={
-                    error ??
-                    `Write "variable operator value" or "variable exists". Operators: ${CONDITION_OPS.join(' ')}`
-                }
-                fullWidth
-            />
+                error={error}
+                hint={`Write "variable operator value" or "variable exists". Operators: ${CONDITION_OPS.join(' ')}`}
+                onChange={(v) => onNodeData({ expression: v })} />
             <Explain>
                 A true condition takes the green <Box component="strong">true</Box> connection, a
                 false one the red <Box component="strong">false</Box> connection. A variable that
@@ -510,22 +468,16 @@ function KeyValueList({
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                 {rows.map(([k, v], i) => (
                     <Box key={i} sx={{ display: 'flex', gap: 0.75, alignItems: 'center' }}>
-                        <TextField
-                            size="small"
+                        <SspartTextField
                             label={`${keyLabel} ${i + 1}`}
                             value={k}
-                            onChange={(e) =>
-                                commit(rows.map((r, j) => (j === i ? [e.target.value, v] : r)))
-                            }
-                        />
-                        <TextField
-                            size="small"
+                            onChange={(next) =>
+                                commit(rows.map((r, j) => (j === i ? [next, v] : r)))} />
+                        <SspartTextField
                             label={`${valueLabel} ${i + 1}`}
                             value={v}
-                            onChange={(e) =>
-                                commit(rows.map((r, j) => (j === i ? [k, e.target.value] : r)))
-                            }
-                        />
+                            onChange={(v) =>
+                                commit(rows.map((r, j) => (j === i ? [k, v] : r)))} />
                         <SspartIconButton
                             icon='x'
                             label={`Remove ${keyLabel.toLowerCase()} ${i + 1}`}
@@ -552,37 +504,27 @@ function HttpPanel({ node, onNodeData }: Pick<Props, 'onNodeData'> & { node: WfN
     const set = (patch: Partial<IWorkflowHttp>) => onNodeData({ http: { ...req, ...patch } });
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-            <TextField
-                size="small"
+            <SspartTextField
                 label="Name"
                 value={node.data.label ?? ''}
-                onChange={(e) => onNodeData({ label: e.target.value || undefined })}
-                error={nameMissing(node)}
-                helperText={nameMissing(node) ? NAME_ERROR : 'Prefixes the variables this step sets, e.g. name.status'}
-                fullWidth
-            />
-            <TextField
-                select
-                size="small"
+                error={nameMissing(node) ? NAME_ERROR : null}
+                hint='Prefixes the variables this step sets, e.g. name.status'
+                onChange={(v) => onNodeData({ label: v || undefined })} />
+            <SspartSelect
                 label="Method"
                 value={req.method}
-                onChange={(e) => set({ method: e.target.value as IWorkflowHttp['method'] })}
-                fullWidth
-            >
-                {WORKFLOW_HTTP_METHODS.map((m) => (
-                    <MenuItem key={m} value={m}>
-                        {m}
-                    </MenuItem>
-                ))}
-            </TextField>
-            <TextField
-                size="small"
+                onChange={(v) => set({ method: v as IWorkflowHttp['method'] })}
+                options={WORKFLOW_HTTP_METHODS.map((m) => (
+                    ({
+                        value: m,
+                        label: m
+                    })
+                ))} />
+            <SspartTextField
                 label="URL"
                 value={req.url}
-                onChange={(e) => set({ url: e.target.value })}
-                helperText="Use {{var}} for run variables (URL-encoded). Put {{secret:NAME}} in a header or the body, never the URL"
-                fullWidth
-            />
+                hint="Use {{var}} for run variables (URL-encoded). Put {{secret:NAME}} in a header or the body, never the URL"
+                onChange={(v) => set({ url: v })} />
             <KeyValueList
                 label="Headers"
                 keyLabel="Header"
@@ -590,16 +532,13 @@ function HttpPanel({ node, onNodeData }: Pick<Props, 'onNodeData'> & { node: WfN
                 value={req.headers}
                 onChange={(headers) => set({ headers })}
             />
-            <TextField
-                size="small"
+            <SspartTextField
                 label="Body"
                 multiline
                 minRows={2}
                 maxRows={10}
                 value={req.body ?? ''}
-                onChange={(e) => set({ body: e.target.value || undefined })}
-                fullWidth
-            />
+                onChange={(v) => set({ body: v || undefined })} />
             <BoundedNumberField
                 label="Timeout (seconds)"
                 value={req.timeout_s}
@@ -635,51 +574,32 @@ function ExtractPanel({ node, onNodeData }: Pick<Props, 'onNodeData'> & { node: 
     const set = (patch: Partial<IWorkflowExtract>) => onNodeData({ extract: { ...ex, ...patch } });
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-            <TextField
-                size="small"
+            <SspartTextField
                 label="Name"
                 value={node.data.label ?? ''}
-                onChange={(e) => onNodeData({ label: e.target.value || undefined })}
-                error={nameMissing(node)}
-                helperText={nameMissing(node) ? NAME_ERROR : 'Prefixes the variable this step sets, e.g. name.var'}
-                fullWidth
-            />
-            <TextField
-                size="small"
+                error={nameMissing(node) ? NAME_ERROR : null}
+                hint='Prefixes the variable this step sets, e.g. name.var'
+                onChange={(v) => onNodeData({ label: v || undefined })} />
+            <SspartTextField
                 label="File"
                 value={ex.file}
-                onChange={(e) => set({ file: e.target.value })}
-                helperText="A path or glob inside the repo"
-                fullWidth
-            />
-            <TextField
-                select
-                size="small"
+                hint="A path or glob inside the repo"
+                onChange={(v) => set({ file: v })} />
+            <SspartSelect
                 label="Mode"
                 value={ex.mode}
-                onChange={(e) => set({ mode: e.target.value as IWorkflowExtract['mode'] })}
-                fullWidth
-            >
-                {WORKFLOW_EXTRACT_MODES.map((m) => (
-                    <MenuItem key={m} value={m}>
-                        {m}
-                    </MenuItem>
-                ))}
-            </TextField>
-            <TextField
-                size="small"
+                onChange={(v) => set({ mode: v as IWorkflowExtract['mode'] })}
+                options={WORKFLOW_EXTRACT_MODES.map((m) => (
+                    ({
+                        value: m,
+                        label: m
+                    })
+                ))} />
+            <SspartTextField
                 label={ex.mode === 'xml' ? 'Tag name' : 'Pattern'}
                 value={ex.pattern}
-                onChange={(e) => set({ pattern: e.target.value })}
-                fullWidth
-            />
-            <TextField
-                size="small"
-                label="Variable name"
-                value={ex.var}
-                onChange={(e) => set({ var: e.target.value })}
-                fullWidth
-            />
+                onChange={(v) => set({ pattern: v })} />
+            <SspartTextField label="Variable name" value={ex.var} onChange={(v) => set({ var: v })} />
         </Box>
     );
 }
@@ -727,15 +647,11 @@ function EndPanel({
     // apart from the completed ones.
     const skipBox =
         workflow.input_kind === 'repo' && node ? (
-            <FormControlLabel
+            <SspartCheckbox
+                size='small'
                 label="Counts as skipped"
-                control={
-                    <Checkbox
-                        checked={node.data.result === 'skipped'}
-                        onChange={(_, v) => onNodeData({ result: v ? 'skipped' : undefined })}
-                    />
-                }
-            />
+                checked={node.data.result === 'skipped'}
+                onChange={v => onNodeData({ result: v ? 'skipped' : undefined })} />
         ) : null;
     if (workflow.input_kind === 'sub_task') {
         return (

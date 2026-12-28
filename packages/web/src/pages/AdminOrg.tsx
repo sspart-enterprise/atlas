@@ -15,6 +15,8 @@ import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
+import { SspartTextField } from '@sspart/ui/inputs';
+
 function OrgForm({ org }: { org: IOrgSettings }) {
     const save = useUpdateOrgSettings();
     const [name, setName] = useState(org.org_name);
@@ -41,14 +43,13 @@ function OrgForm({ org }: { org: IOrgSettings }) {
                 save.mutate(patch);
             }}
         >
-            <TextField
+            <SspartTextField
                 label="Organisation name"
                 required
                 value={name}
-                onChange={(e) => setName(e.target.value)}
-                slotProps={{ htmlInput: { maxLength: 200 } }}
-                helperText="Shown on the sign-in page and in Preferences."
-            />
+                hint="Shown on the sign-in page and in Preferences."
+                onChange={setName}
+                maxLength={200} />
             <Autocomplete
                 options={zones}
                 value={timezone}

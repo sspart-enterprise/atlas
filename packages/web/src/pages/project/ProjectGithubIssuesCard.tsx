@@ -2,7 +2,6 @@ import { useState } from 'react';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
-import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IGithubIssueSource, IProject } from '@atlas/shared';
@@ -21,6 +20,7 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
+import { SspartSelect } from '@sspart/ui/inputs';
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
 type Tracker = 'github' | 'gitlab';
@@ -280,19 +280,16 @@ function SourceDialog({
             ) : (
                 <>
                     {!source && (
-                        <TextField
-                            select
+                        <SspartSelect
                             label="Repo"
                             value={effectiveRepo}
-                            onChange={(e) => setRepoId(e.target.value)}
-                            fullWidth
-                        >
-                            {repos.map((r) => (
-                                <MenuItem key={r.id} value={r.id}>
-                                    {r.name}
-                                </MenuItem>
-                            ))}
-                        </TextField>
+                            onChange={setRepoId}
+                            options={repos.map((r) => (
+                                ({
+                                    value: r.id,
+                                    label: r.name
+                                })
+                            ))} />
                     )}
                     <Autocomplete
                         multiple
@@ -319,20 +316,19 @@ function SourceDialog({
                             />
                         )}
                     />
-                    <TextField
-                        select
+                    <SspartSelect
                         label="Workflow"
                         value={workflowId}
-                        onChange={(e) => setWorkflowId(e.target.value)}
-                        fullWidth
-                    >
-                        <MenuItem value="">No workflow (leave Tasks as Draft)</MenuItem>
-                        {options.map((w) => (
-                            <MenuItem key={w.id} value={w.id}>
-                                {w.name}
-                            </MenuItem>
-                        ))}
-                    </TextField>
+                        onChange={setWorkflowId}
+                        options={[{
+                            value: "",
+                            label: 'No workflow (leave Tasks as Draft)'
+                        }, ...options.map((w) => (
+                            ({
+                                value: w.id,
+                                label: w.name
+                            })
+                        ))]} />
                 </>
             )}
             {error && <SspartAlert tone="error">{error}</SspartAlert>}

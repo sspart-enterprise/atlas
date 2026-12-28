@@ -1,13 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import TextField from '@mui/material/TextField';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import RadioGroup from '@mui/material/RadioGroup';
 import Radio from '@mui/material/Radio';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import FormLabel from '@mui/material/FormLabel';
-import Checkbox from '@mui/material/Checkbox';
-import Switch from '@mui/material/Switch';
 import {
     SetReminderSchema,
     type SetReminderInput,
@@ -23,6 +20,8 @@ import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartCheckbox, SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
 
 interface Props {
     open: boolean;
@@ -194,45 +193,30 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                 </SspartButton>
             </>}>
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <TextField
+                <SspartTextField
                     label="Label"
                     value={label}
-                    onChange={(e) => setLabel(e.target.value)}
                     required
-                    size="small"
-                    inputRef={labelRef}
-                    helperText={`${label.length}/${LABEL_MAX}`}
                     autoFocus
-                    slotProps={{
-                        htmlInput: { maxLength: LABEL_MAX },
-                    }}
-                />
-                <FormControlLabel
-                    control={
-                        <Switch
-                            checked={askAssistant}
-                            onChange={(e) => setAskAssistant(e.target.checked)}
-                        />
-                    }
+                    hint={`${label.length}/${LABEL_MAX}`}
+                    onChange={setLabel}
+                    ref={labelRef}
+                    maxLength={LABEL_MAX} />
+                <SspartSwitch
+                    size='small'
                     label="Ask the Atlas Assistant"
-                />
-                <TextField
+                    checked={askAssistant}
+                    onChange={setAskAssistant} />
+                <SspartTextField
                     label={askAssistant ? 'What should the assistant do?' : 'Body (optional)'}
-                    helperText={
-                        askAssistant
-                            ? 'e.g. “Summarise what got done in Billing this week”. The reply arrives in your Telegram or Slack, or in Chat.'
-                            : undefined
-                    }
                     value={body}
-                    onChange={(e) => setBody(e.target.value)}
-                    size="small"
                     multiline
                     minRows={1}
                     maxRows={6}
-                    slotProps={{
-                        inputLabel: { shrink: true },
-                    }}
-                />
+                    hint={askAssistant
+                        ? 'e.g. “Summarise what got done in Billing this week”. The reply arrives in your Telegram or Slack, or in Chat.'
+                        : undefined}
+                    onChange={setBody} />
 
                 <Box>
                     <FormLabel sx={{ fontSize: 13, color: COLOR.text.secondary }}>
@@ -273,78 +257,47 @@ export function NewReminderModal({ open, onClose, editing }: Props) {
                     </RadioGroup>
 
                     {kind === 'once' && (
-                        <TextField
-                            label="When"
-                            type="datetime-local"
-                            value={once}
-                            onChange={(e) => setOnce(e.target.value)}
-                            size="small"
-                            helperText={`In ${zone}`}
-                            sx={{ mt: 1, width: 280, maxWidth: '100%' }}
-                            slotProps={{
-                                inputLabel: { shrink: true },
-                            }}
-                        />
+                        <Box sx={{ mt: 1, width: 280, maxWidth: '100%' }}>
+                            <SspartTextField
+                                label="When"
+                                type="datetime-local"
+                                value={once}
+                                hint={`In ${zone}`}
+                                onChange={setOnce} />
+                        </Box>
                     )}
                     {kind === 'daily' && (
-                        <TextField
-                            label="Time"
-                            type="time"
-                            value={daily}
-                            onChange={(e) => setDaily(e.target.value)}
-                            size="small"
-                            sx={{ mt: 1, width: 160 }}
-                            slotProps={{
-                                inputLabel: { shrink: true },
-                            }}
-                        />
+                        <Box sx={{ mt: 1, width: 160 }}>
+                            <SspartTextField label="Time" type="time" value={daily} onChange={setDaily} />
+                        </Box>
                     )}
                     {kind === 'weekly' && (
                         <Box sx={{ mt: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
-                            <TextField
-                                label="Time"
-                                type="time"
-                                value={weeklyTime}
-                                onChange={(e) => setWeeklyTime(e.target.value)}
-                                size="small"
-                                sx={{ width: 160 }}
-                                slotProps={{
-                                    inputLabel: { shrink: true },
-                                }}
-                            />
+                            <Box sx={{ width: 160 }}>
+                                <SspartTextField label="Time" type="time" value={weeklyTime} onChange={setWeeklyTime} />
+                            </Box>
                             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                                 {WEEKDAYS.map((w) => (
-                                    <FormControlLabel
-                                        key={w.value}
-                                        control={
-                                            <Checkbox
-                                                size="small"
-                                                checked={weekdays.includes(w.value)}
-                                                onChange={(e) =>
-                                                    toggleWeekday(w.value, e.target.checked)
-                                                }
-                                            />
-                                        }
-                                        label={
-                                            <Typography sx={{ fontSize: 13 }}>
-                                                {w.label}
-                                            </Typography>
-                                        }
-                                    />
+                                    <SspartCheckbox
+                                        size='small'
+                                        label={<Typography sx={{ fontSize: 13 }}>
+                                            {w.label}
+                                        </Typography>}
+                                        checked={weekdays.includes(w.value)}
+                                        onChange={(on) =>
+                                            toggleWeekday(w.value, on)} />
                                 ))}
                             </Box>
                         </Box>
                     )}
                     {kind === 'cron' && (
-                        <TextField
-                            label="Cron expression"
-                            value={cron}
-                            onChange={(e) => setCron(e.target.value)}
-                            size="small"
-                            fullWidth
-                            helperText="e.g. 0 9 * * 1-5 (Mon–Fri 9 AM)"
-                            sx={{ mt: 1 }}
-                        />
+                        <Box sx={{ mt: 1 }}>
+                            <SspartTextField
+                                label="Cron expression"
+                                value={cron}
+                                hint="e.g. 0 9 * * 1-5 (Mon–Fri 9 AM)"
+                                onChange={setCron} />
+                        </Box>
                     )}
                 </Box>
 

@@ -1,7 +1,5 @@
 import { useState } from 'react';
-import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import type { BudgetScope, IBudget } from '@atlas/shared';
 import { useSetBudget } from '../hooks/useBudgets.js';
 import { useProjects } from '../hooks/useProjects.js';
@@ -11,6 +9,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
 
 const SCOPE_LABEL: Record<BudgetScope, string> = { org: 'Organisation', project: 'Project', user: 'User' };
 
@@ -50,47 +50,53 @@ export function BudgetDialog({ budget, onClose }: { budget: IBudget | null; onCl
                 </SspartButton>
             </>}>
             <Stack spacing={1} sx={{ pt: 0.5 }}>
-                <TextField
-                    select
+                <SspartSelect
                     label="For"
                     value={scope}
                     disabled={budget !== null}
-                    onChange={(e) => {
-                        setScope(e.target.value as BudgetScope);
+                    onChange={(v) => {
+                        setScope(v as BudgetScope);
                         setScopeId('');
                     }}
-                >
-                    {(Object.keys(SCOPE_LABEL) as BudgetScope[]).map((s) => (
-                        <MenuItem key={s} value={s}>
-                            {SCOPE_LABEL[s]}
-                        </MenuItem>
-                    ))}
-                </TextField>
+                    options={(Object.keys(SCOPE_LABEL) as BudgetScope[]).map((s) => (
+                        ({
+                            value: s,
+                            label: SCOPE_LABEL[s]
+                        })
+                    ))} />
                 {scope === 'project' && (
-                    <TextField select label="Project" value={scopeId} disabled={budget !== null} onChange={(e) => setScopeId(e.target.value)}>
-                        {projects.map((p) => (
-                            <MenuItem key={p.id} value={p.id}>
-                                {p.name}
-                            </MenuItem>
-                        ))}
-                    </TextField>
+                    <SspartSelect
+                        label="Project"
+                        value={scopeId}
+                        disabled={budget !== null}
+                        onChange={setScopeId}
+                        options={projects.map((p) => (
+                            ({
+                                value: p.id,
+                                label: p.name
+                            })
+                        ))} />
                 )}
                 {scope === 'user' && (
-                    <TextField select label="User" value={scopeId} disabled={budget !== null} onChange={(e) => setScopeId(e.target.value)}>
-                        {users.map((u) => (
-                            <MenuItem key={u.id} value={u.id}>
-                                {u.display_name}
-                            </MenuItem>
-                        ))}
-                    </TextField>
+                    <SspartSelect
+                        label="User"
+                        value={scopeId}
+                        disabled={budget !== null}
+                        onChange={setScopeId}
+                        options={users.map((u) => (
+                            ({
+                                value: u.id,
+                                label: u.display_name
+                            })
+                        ))} />
                 )}
-                <TextField
+                <SspartTextField
                     label="Monthly budget (USD)"
                     type="number"
                     value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    slotProps={{ htmlInput: { min: 0, step: 'any' } }}
-                />
+                    onChange={setAmount}
+                    min={0}
+                    step='any' />
                 {set.error && <SspartAlert tone="error">{set.error.message}</SspartAlert>}
             </Stack>
         </SspartDialog>

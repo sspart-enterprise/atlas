@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
 import Box from '@mui/material/Box';
 import { useQueryClient } from '@tanstack/react-query';
 import type { IAgent } from '@atlas/shared';
@@ -11,6 +10,8 @@ import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 interface Props {
     open: boolean;
@@ -149,25 +150,16 @@ export function ImportAgentZipModal({ open, onClose, onImported }: Props) {
                         }}
                     >
                         <code>{slugTaken.conflictingId}</code>{' '}is already in use locally. Pick a different slug — your existing agent stays untouched.</Typography>
-                    <TextField
-                        fullWidth
-                        size="small"
-                        label="New slug"
-                        value={agentId}
-                        onChange={(e) => setAgentId(e.target.value)}
-                        autoFocus
-                    />
+                    <SspartTextField label="New slug" value={agentId} autoFocus onChange={setAgentId} />
                 </Box>
             ) : (
-                <TextField
-                    fullWidth
-                    size="small"
-                    label="Override slug (optional)"
-                    placeholder="leave blank to use manifest.id"
-                    value={agentId}
-                    onChange={(e) => setAgentId(e.target.value)}
-                    sx={{ mb: 1 }}
-                />
+                <Box sx={{ mb: 1 }}>
+                    <SspartTextField
+                        label="Override slug (optional)"
+                        placeholder="leave blank to use manifest.id"
+                        value={agentId}
+                        onChange={setAgentId} />
+                </Box>
             )}
             {error && (
                 <Typography sx={{ fontSize: 12, color: COLOR.error.fg, mt: 1 }}>

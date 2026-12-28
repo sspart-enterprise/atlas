@@ -9,6 +9,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartDialog } from '@sspart/ui/overlays';
 
+import { SspartTextField } from '@sspart/ui/inputs';
+
 const MONO = '"JetBrains Mono", monospace';
 const PROBE_TIMEOUT_MS = 8000;
 
@@ -192,16 +194,13 @@ export function NewProjectModal({ open, onClose }: Props) {
                 </SspartButton>
             </>}>
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <TextField
-                    fullWidth
-                    size="small"
+                <SspartTextField
                     required
                     autoFocus
                     label="Name"
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
                     placeholder="Atlas Web"
-                />
+                    onChange={setName} />
                 <TextField
                     fullWidth
                     size="small"
@@ -230,15 +229,12 @@ export function NewProjectModal({ open, onClose }: Props) {
                     error={helper.error}
                     helperText={helper.text}
                 />
-                <TextField
-                    fullWidth
-                    size="small"
+                <SspartTextField
                     label="Description"
                     value={description}
-                    onChange={(e) => setDescription(e.target.value)}
                     multiline
                     minRows={2}
-                />
+                    onChange={setDescription} />
                 {submitError && <SspartAlert tone="error">{submitError}</SspartAlert>}
             </Box>
         </SspartDialog>

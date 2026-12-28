@@ -2,9 +2,6 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import Checkbox from '@mui/material/Checkbox';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import TextField from '@mui/material/TextField';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import type { CliSessionDiffScopeName, CliSessionStopResponse } from '@atlas/shared';
@@ -29,6 +26,8 @@ import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartCheckbox, SspartTextField } from '@sspart/ui/inputs';
 
 // 2026-06-22 - Terminal v1 finalize modal.
 // 2026-08-04 - Grew a full diff review + an opt-out for the automatic PR.
@@ -199,17 +198,14 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
             }}
             actions={<>
                 {unstaged.length > 0 && (
-                    <TextField
+                    <SspartTextField
                         label="Commit message"
                         value={commitMessage}
-                        onChange={(e) => setCommitMessage(e.target.value)}
                         required={anySelected}
                         multiline
                         minRows={1}
                         maxRows={3}
-                        fullWidth
-                        size="small"
-                    />
+                        onChange={setCommitMessage} />
                 )}
                 <Stack
                     direction="row"
@@ -231,21 +227,14 @@ export function StopSessionModal({ open, sessionId, onClose, onClosed, pushOnly 
                         // Holds the buttons to the right; a generic host gets no PR toggle at all.
                         <span />
                     ) : (
-                        <FormControlLabel
-                            control={
-                                <Checkbox
-                                    size="small"
-                                    checked={openPr}
-                                    disabled={!prPossible}
-                                    onChange={(e) => setPref('openPr', e.target.checked)}
-                                />
-                            }
-                            label={
-                                <Typography variant='caption' component='p'>
-                                    Open a pull request for this branch
-                                </Typography>
-                            }
-                        />
+                        <SspartCheckbox
+                            size='small'
+                            label={<Typography variant='caption' component='p'>
+                                Open a pull request for this branch
+                            </Typography>}
+                            checked={openPr}
+                            disabled={!prPossible}
+                            onChange={(on) => setPref('openPr', on)} />
                     )}
                     <Stack direction="row" spacing={0.5}>
                         <SspartButton

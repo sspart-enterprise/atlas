@@ -24,6 +24,8 @@ import { SspartButton } from '@sspart/ui/button';
 
 import { SspartDialog } from '@sspart/ui/overlays';
 
+import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
+
 // Standalone terminal — a PTY on a folder you pick, under a credential you
 // pick. Deliberately NOT a mode on `StartSessionDialog`: there is no project,
 // no item, no branch and no worktree here, so sharing that form would mean
@@ -136,7 +138,6 @@ export function StartStandaloneSessionDialog({
                 </SspartButton>
             </>}>
 
-
             <Box sx={{ mb: 1.5 }}>
                 <Typography
                     variant='caption2'
@@ -164,13 +165,9 @@ export function StartStandaloneSessionDialog({
                 </ToggleButtonGroup>
             </Box>
 
-
-
             {runnerMode && (
                 <RunnerPicker value={runnerId} onChange={setRunnerId} disabled={isPending} />
             )}
-
-
 
             {(!runnerMode || runnerFs) && (
                 <Box sx={{ mb: 1.5 }}>
@@ -196,8 +193,6 @@ export function StartStandaloneSessionDialog({
                 </Box>
             )}
 
-
-
             <Box
                 sx={{
                     display: 'grid',
@@ -208,25 +203,21 @@ export function StartStandaloneSessionDialog({
                 }}
             >
                 {!runnerMode && (
-                    <TextField
-                        select
-                        size="small"
+                    <SspartSelect
                         label="Git credentials"
                         value={credentialId}
-                        onChange={(e) => setCredentialId(e.target.value)}
-                        fullWidth
                         disabled={isPending}
-                        helperText="Authenticates git and gh inside this session. Set a name and email on the credential to also own the commits."
-                    >
-                        <MenuItem value={NO_CREDENTIAL}>
-                            This machine&apos;s git config
-                        </MenuItem>
-                        {credentials.map((c) => (
-                            <MenuItem key={c.id} value={c.id}>
-                                {c.label}
-                            </MenuItem>
-                        ))}
-                    </TextField>
+                        hint="Authenticates git and gh inside this session. Set a name and email on the credential to also own the commits."
+                        onChange={setCredentialId}
+                        options={[{
+                            value: NO_CREDENTIAL,
+                            label: 'This machine\'s git config'
+                        }, ...credentials.map((c) => (
+                            ({
+                                value: c.id,
+                                label: c.label
+                            })
+                        ))]} />
                 )}
                 <TextField
                     select
@@ -250,36 +241,25 @@ export function StartStandaloneSessionDialog({
                 </TextField>
             </Box>
 
-
-
             <Box sx={{ mb: 1.5 }}>
-                <TextField
-                    size="small"
+                <SspartTextField
                     label="Title (optional)"
                     value={title}
-                    onChange={(e) => setTitle(e.target.value)}
                     placeholder="Defaults to the folder name"
-                    fullWidth
                     disabled={isPending}
-                />
+                    onChange={setTitle} />
             </Box>
 
-
-
-            <TextField
-                size="small"
+            <SspartTextField
                 label="Initial prompt (optional)"
                 value={initialPrompt}
-                onChange={(e) => setInitialPrompt(e.target.value)}
                 placeholder="e.g. What files are in this repo?"
-                helperText="Typed into the PTY after the welcome screen renders."
                 multiline
                 minRows={2}
                 maxRows={6}
-                fullWidth
                 disabled={isPending}
-            />
-
+                hint="Typed into the PTY after the welcome screen renders."
+                onChange={setInitialPrompt} />
 
         </SspartDialog>
     );

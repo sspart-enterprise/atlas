@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
 import Link from '@mui/material/Link';
 import List from '@mui/material/List';
 import ListItemButton from '@mui/material/ListItemButton';
@@ -18,6 +17,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 const MONO = '"JetBrains Mono", monospace';
 // Mirrors REPO_LIST_CAP on the server.
@@ -101,14 +102,9 @@ export function RepoPicker({ credentialId, projectId, selectedUrl, onPick, onPas
                     </ToggleButton>
                 </ToggleButtonGroup>
             )}
-            <TextField
-                fullWidth
-                size="small"
-                label="Search repositories"
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                sx={{ mb: 0.5 }}
-            />
+            <Box sx={{ mb: 0.5 }}>
+                <SspartTextField label="Search repositories" value={text} onChange={setText} />
+            </Box>
             <Box
                 sx={{
                     border: `1px solid ${COLOR.border.base}`,

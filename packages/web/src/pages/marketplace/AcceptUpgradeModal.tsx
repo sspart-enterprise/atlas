@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
 import Typography from '@mui/material/Typography';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import Checkbox from '@mui/material/Checkbox';
 import Box from '@mui/material/Box';
 import { useQueryClient } from '@tanstack/react-query';
 import type { IMarketplaceUpgradeDiff, MarketplaceUpgradeField } from '@atlas/shared';
@@ -12,6 +10,8 @@ import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartCheckbox } from '@sspart/ui/inputs';
 
 interface Props {
     open: boolean;
@@ -144,20 +144,12 @@ export function AcceptUpgradeModal({
                         const isJson = key === 'settings_json' || key === 'checklists';
                         return (
                             <Box key={key} sx={{ mb: 2 }}>
-                                <FormControlLabel
-                                    control={
-                                        <Checkbox
-                                            size="small"
-                                            checked={selected.has(key)}
-                                            onChange={() => toggle(key)}
-                                        />
-                                    }
-                                    label={
-                                        <Typography sx={{ fontSize: 14, fontWeight: 500 }}>Apply{' '}{label}
-                                        </Typography>
-                                    }
-                                    sx={{ mb: 0.5 }}
-                                />
+                                <SspartCheckbox
+                                    size='small'
+                                    label={<Typography sx={{ fontSize: 14, fontWeight: 500 }}>Apply{' '}{label}
+                                    </Typography>}
+                                    checked={selected.has(key)}
+                                    onChange={() => toggle(key)} />
                                 {isJson ? (
                                     <JsonDiff from={field.from} to={field.to} maxHeight={240} />
                                 ) : (

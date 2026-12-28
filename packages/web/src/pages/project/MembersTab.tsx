@@ -1,16 +1,12 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import FormControlLabel from '@mui/material/FormControlLabel';
 import FormHelperText from '@mui/material/FormHelperText';
-import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
-import Switch from '@mui/material/Switch';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { PROJECT_ROLES, type ProjectRole } from '@atlas/shared';
 import {
@@ -30,6 +26,8 @@ import { COLOR } from '../../theme/colors.js';
 import { EmptyState } from '../../components/EmptyState.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartSelect, SspartSwitch } from '@sspart/ui/inputs';
 
 const ROLE_LABEL: Record<ProjectRole, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
 
@@ -67,23 +65,23 @@ export function MembersTab({ projectId }: { projectId: string }) {
             </Typography>
             {error && <SspartAlert tone="error">{error.message}</SspartAlert>}
             {canAdmin ? (
-                <TextField
-                    select
-                    size="small"
-                    label="Team"
-                    value={teams.some((t) => t.id === teamId) ? teamId : ''}
-                    disabled={setTeam.isPending || !project}
-                    onChange={(e) => setTeam.mutate(e.target.value || null)}
-                    helperText="Everyone on the team holds their team role on this project."
-                    sx={{ maxWidth: 320 }}
-                >
-                    <MenuItem value="">No team</MenuItem>
-                    {teams.map((t) => (
-                        <MenuItem key={t.id} value={t.id}>
-                            {t.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
+                <Box sx={{ maxWidth: 320 }}>
+                    <SspartSelect
+                        label="Team"
+                        value={teams.some((t) => t.id === teamId) ? teamId : ''}
+                        disabled={setTeam.isPending || !project}
+                        hint="Everyone on the team holds their team role on this project."
+                        onChange={(v) => setTeam.mutate(v || null)}
+                        options={[{
+                            value: "",
+                            label: 'No team'
+                        }, ...teams.map((t) => (
+                            ({
+                                value: t.id,
+                                label: t.name
+                            })
+                        ))]} />
+                </Box>
             ) : (
                 project?.team_name && (
                     <Typography sx={{ fontSize: 13 }}>Team: {project.team_name}</Typography>
@@ -91,16 +89,12 @@ export function MembersTab({ projectId }: { projectId: string }) {
             )}
             {isOrgAdmin && project ? (
                 <Box>
-                    <FormControlLabel
-                        control={
-                            <Switch
-                                checked={project.shared_runners}
-                                disabled={setShared.isPending}
-                                onChange={(e) => setShared.mutate(e.target.checked)}
-                            />
-                        }
+                    <SspartSwitch
+                        size='small'
                         label="Allow shared runners"
-                    />
+                        checked={project.shared_runners}
+                        disabled={setShared.isPending}
+                        onChange={(on) => setShared.mutate(on)} />
                     <FormHelperText sx={{ mt: 0 }}>
                         Tasks whose owner has no runner free run on the org’s shared runners. That machine then receives only the secrets
                         this project’s setup scripts use, and its pull requests are authored by the shared account. Other
@@ -113,40 +107,35 @@ export function MembersTab({ projectId }: { projectId: string }) {
             )}
             {canAdmin && (
                 <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <TextField
-                        select
-                        size="small"
-                        id="add-member-person"
-                        label="Person"
-                        value={userId}
-                        onChange={(e) => setUserId(e.target.value)}
-                        sx={{ minWidth: 260 }}
-                    >
-                        {candidates.length === 0 && (
-                            <MenuItem value="" disabled>
-                                Everyone is already a member
-                            </MenuItem>
-                        )}
-                        {candidates.map((u) => (
-                            <MenuItem key={u.id} value={u.id}>
-                                {u.display_name} ({u.email})
-                            </MenuItem>
-                        ))}
-                    </TextField>
-                    <TextField
-                        select
-                        size="small"
-                        label="Role"
-                        value={role}
-                        onChange={(e) => setRole(e.target.value as ProjectRole)}
-                        sx={{ minWidth: 140 }}
-                    >
-                        {PROJECT_ROLES.map((r) => (
-                            <MenuItem key={r} value={r}>
-                                {ROLE_LABEL[r]}
-                            </MenuItem>
-                        ))}
-                    </TextField>
+                    <Box sx={{ minWidth: 260 }}>
+                        <SspartSelect
+                            id="add-member-person"
+                            label="Person"
+                            value={userId}
+                            onChange={setUserId}
+                            options={[...(candidates.length === 0 ? [{
+                                value: "",
+                                label: 'Everyone is already a member',
+                                disabled: true
+                            }] : []), ...candidates.map((u) => (
+                                ({
+                                    value: u.id,
+                                    label: `${u.display_name} (${u.email})`
+                                })
+                            ))]} />
+                    </Box>
+                    <Box sx={{ minWidth: 140 }}>
+                        <SspartSelect
+                            label="Role"
+                            value={role}
+                            onChange={(v) => setRole(v as ProjectRole)}
+                            options={PROJECT_ROLES.map((r) => (
+                                ({
+                                    value: r,
+                                    label: ROLE_LABEL[r]
+                                })
+                            ))} />
+                    </Box>
                     <SspartButton
                         disabled={!userId || add.isPending}
                         onClick={() => add.mutate({ userId, role }, { onSuccess: () => setUserId('') })}>
@@ -199,21 +188,17 @@ export function MembersTab({ projectId }: { projectId: string }) {
                                             </Box>
                                         </Typography>
                                     ) : canAdmin ? (
-                                        <TextField
-                                            select
-                                            size="small"
+                                        <SspartSelect
                                             value={m.role}
-                                            onChange={(e) =>
-                                                update.mutate({ userId: m.user_id, role: e.target.value as ProjectRole })
-                                            }
-                                            slotProps={{ htmlInput: { 'aria-label': `Role for ${m.display_name}` } }}
-                                        >
-                                            {PROJECT_ROLES.map((r) => (
-                                                <MenuItem key={r} value={r}>
-                                                    {ROLE_LABEL[r]}
-                                                </MenuItem>
-                                            ))}
-                                        </TextField>
+                                            onChange={(v) =>
+                                                update.mutate({ userId: m.user_id, role: v as ProjectRole })}
+                                            aria-label={`Role for ${m.display_name}`}
+                                            options={PROJECT_ROLES.map((r) => (
+                                                ({
+                                                    value: r,
+                                                    label: ROLE_LABEL[r]
+                                                })
+                                            ))} />
                                     ) : (
                                         <Typography sx={{ fontSize: 13 }}>{ROLE_LABEL[m.role]}</Typography>
                                     )}

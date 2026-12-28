@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
 import LinearProgress from '@mui/material/LinearProgress';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
@@ -42,6 +41,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 const MONO = '"JetBrains Mono", monospace';
 // Mirrors RepoNameSchema: the name is the repo's folder in a multi-repo workspace.
@@ -250,7 +251,6 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
             size={cloneId ? 'md' : 'sm'}
             description='Tasks in this project can then pick it alongside the others.'>
 
-
             {connectError ? (
                 <ConnectErrorDetails error={connectError} folder={folder} repoUrl={repoUrl} />
             ) : cloneId ? (
@@ -333,24 +333,18 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
 
                     {typedUrl ? (
                         <>
-                            <TextField
-                                fullWidth
-                                size="small"
-                                required
-                                label="Repository URL"
-                                value={repoUrl}
-                                onChange={(e) => setRepoUrl(e.target.value)}
-                                placeholder={`https://${host}/acme/orion-web.git`}
-                                error={userinfo !== undefined}
-                                helperText={
-                                    userinfo !== undefined
-                                        ? `Remove "${userinfo}@" from the URL: Atlas signs in with the credential.`
-                                        : mode !== 'connect'
+                            <Box sx={{ mb: urlValid ? 0.5 : 1.5 }}>
+                                <SspartTextField
+                                    required
+                                    label="Repository URL"
+                                    value={repoUrl}
+                                    placeholder={`https://${host}/acme/orion-web.git`}
+                                    error={userinfo !== undefined ? `Remove "${userinfo}@" from the URL: Atlas signs in with the credential.` : null}
+                                    hint={mode !== 'connect'
                                           ? `HTTPS. ${host},${gitlabHost ? ` ${gitlabHost},` : ''} bitbucket.org${dcHost ? ` and ${dcHost}` : ''} get pull requests; any other host is push only.`
-                                          : "We verify this matches the folder's remote."
-                                }
-                                sx={{ mb: urlValid ? 0.5 : 1.5 }}
-                            />
+                                          : "We verify this matches the folder's remote."}
+                                    onChange={setRepoUrl} />
+                            </Box>
                             {urlValid && (
                                 <Typography
                                     sx={{ fontSize: 12, color: COLOR.text.secondary, mb: 1.5 }}
@@ -412,29 +406,16 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                             mb: 1.5,
                         }}
                     >
-                        <TextField
-                            fullWidth
-                            size="small"
+                        <SspartTextField
                             required
                             label="Name"
                             value={name}
-                            onChange={(e) => setNameChoice(e.target.value)}
-                            error={nameInvalid}
-                            helperText={
-                                nameInvalid
-                                    ? 'Lowercase letters, digits and dashes (max 40).'
-                                    : "The repo's folder in a Task's workspace."
-                            }
-                            slotProps={{ htmlInput: { style: { fontFamily: MONO } } }}
-                        />
+                            error={nameInvalid ? 'Lowercase letters, digits and dashes (max 40).' : null}
+                            hint={"The repo's folder in a Task's workspace."}
+                            onChange={setNameChoice}
+                            mono />
                         {mode !== 'connect' && (
-                            <TextField
-                                fullWidth
-                                size="small"
-                                label="Default branch"
-                                value={defaultBranch}
-                                onChange={(e) => setDefaultBranch(e.target.value)}
-                            />
+                            <SspartTextField label="Default branch" value={defaultBranch} onChange={setDefaultBranch} />
                         )}
                     </Box>
 
@@ -483,8 +464,6 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                 </>
             )}
 
-
-
             {submitError && (
                 <Box
                     sx={{
@@ -495,8 +474,6 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                     </SspartAlert>
                 </Box>
             )}
-
-
 
             <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
                 <SspartButton tone='neutral' variant='ghost' onClick={onClose} disabled={busy}>
@@ -530,7 +507,6 @@ export function AddRepoDialog({ projectId, onClose }: Props) {
                     )
                 )}
             </Box>
-
 
         </SspartDialog>
     );

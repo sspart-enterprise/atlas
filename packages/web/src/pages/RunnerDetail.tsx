@@ -9,7 +9,6 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { RUNNER_PROBED_TOOLS, type IRunnerCapabilities } from '@atlas/shared';
 import { AtlasApiError } from '../api/api.js';
@@ -30,6 +29,8 @@ import { NotFound } from './NotFound.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 const RECHECK_TIMEOUT_MS = 60_000;
 const MONO = { fontFamily: font.mono, fontSize: 12 } as const;
@@ -89,15 +90,13 @@ function LabelsEditor({ r, onDone }: { r: IRunnerDetailView; onDone: () => void 
     return (
         <Stack spacing={0.75} sx={{ maxWidth: 420 }}>
             {update.error && <SspartAlert tone="error">{update.error.message}</SspartAlert>}
-            <TextField
+            <SspartTextField
                 label="Labels"
-                size="small"
                 autoFocus
                 value={text}
-                onChange={(e) => setText(e.target.value)}
-                error={bad}
-                helperText={bad ? RUNNER_LABELS_RULE : RUNNER_LABELS_HELP}
-            />
+                error={bad ? RUNNER_LABELS_RULE : null}
+                hint={RUNNER_LABELS_HELP}
+                onChange={setText} />
             <Stack direction="row" spacing={0.5}>
                 <SspartButton
                     size="small"

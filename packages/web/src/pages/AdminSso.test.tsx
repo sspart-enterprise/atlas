@@ -239,7 +239,7 @@ describe('AdminSso — protocol toggle and SAML (W7 Task 6)', () => {
         expect(form.getByLabelText('Email attribute')).toHaveValue('mail');
         expect(form.getByText(/Off is safer\./)).toBeInTheDocument();
         const toggle = form.getByRole('switch', { name: 'Allow IdP-initiated sign-in' });
-        expect(toggle).toHaveAttribute('aria-describedby', 'saml-idp-initiated-help');
+        expect(toggle).toHaveAccessibleDescription(/Off is safer/);
         await userEvent.click(toggle);
         await userEvent.clear(form.getByLabelText('Email attribute'));
         await userEvent.type(form.getByLabelText('Name attribute'), ' displayName ');

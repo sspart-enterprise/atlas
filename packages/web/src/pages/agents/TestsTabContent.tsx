@@ -1,7 +1,6 @@
 import { memo, useCallback, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import Menu from '@mui/material/Menu';
 import Divider from '@mui/material/Divider';
@@ -42,6 +41,8 @@ import { SspartIcon } from '@sspart/ui/icon';
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartSkeleton } from '@sspart/ui/loading';
+
+import { SspartSelect } from '@sspart/ui/inputs';
 
 // Agent tests (ADR 0023).
 //
@@ -737,45 +738,42 @@ export function TestsTabContent({ agent }: { agent: IAgent }) {
                 <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 0.75 }}>
                     {/* Where a run makes its throwaway item. Never one of the
                         Owner's projects by default: empty means the Tests sandbox. */}
-                    <TextField
-                        select
-                        size="small"
-                        label="Run in"
-                        value={suiteProject}
-                        slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
-                        onChange={(e) => {
-                            setSuiteProject(e.target.value);
-                            setSuiteRepo('');
-                            remember(SUITE_PROJECT_KEY, e.target.value);
-                            remember(SUITE_REPO_KEY, '');
-                        }}
-                        sx={{ minWidth: 180 }}
-                    >
-                        <MenuItem value="">{SANDBOX_LABEL}</MenuItem>
-                        {projectList.map((p) => (
-                            <MenuItem key={p.id} value={p.id}>
-                                {p.name}
-                            </MenuItem>
-                        ))}
-                    </TextField>
-                    {(suiteRepos ?? []).length > 1 && (
-                        <TextField
-                            select
-                            size="small"
-                            label="Repo"
-                            value={suiteRepo}
-                            onChange={(e) => {
-                                setSuiteRepo(e.target.value);
-                                remember(SUITE_REPO_KEY, e.target.value);
+                    <Box sx={{ minWidth: 180 }}>
+                        <SspartSelect
+                            label="Run in"
+                            value={suiteProject}
+                            onChange={(v) => {
+                                setSuiteProject(v);
+                                setSuiteRepo('');
+                                remember(SUITE_PROJECT_KEY, v);
+                                remember(SUITE_REPO_KEY, '');
                             }}
-                            sx={{ minWidth: 140 }}
-                        >
-                            {(suiteRepos ?? []).map((r) => (
-                                <MenuItem key={r.id} value={r.id}>
-                                    {r.name}
-                                </MenuItem>
-                            ))}
-                        </TextField>
+                            options={[{
+                                value: "",
+                                label: SANDBOX_LABEL
+                            }, ...projectList.map((p) => (
+                                ({
+                                    value: p.id,
+                                    label: p.name
+                                })
+                            ))]} />
+                    </Box>
+                    {(suiteRepos ?? []).length > 1 && (
+                        <Box sx={{ minWidth: 140 }}>
+                            <SspartSelect
+                                label="Repo"
+                                value={suiteRepo}
+                                onChange={(v) => {
+                                    setSuiteRepo(v);
+                                    remember(SUITE_REPO_KEY, v);
+                                }}
+                                options={(suiteRepos ?? []).map((r) => (
+                                    ({
+                                        value: r.id,
+                                        label: r.name
+                                    })
+                                ))} />
+                        </Box>
                     )}
                     <Box
                         sx={{

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
 import { useCurrentUser } from '../../hooks/useAuth.js';
 import { useUpdatePreferences } from '../../hooks/usePreferences.js';
 import { useToast } from '../../hooks/useToast.js';
@@ -10,6 +9,8 @@ import { SettingsSection } from './SettingsSection.js';
 import { AccentColorPicker } from './AccentColorPicker.js';
 import { ThemeModeToggle } from '../../components/ThemeModeToggle.js';
 import { ChangePasswordForm } from '../../components/ChangePasswordForm.js';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 export function ProfileTab() {
     const toast = useToast();
@@ -60,25 +61,15 @@ export function ProfileTab() {
                 <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                     <Row label="Display Name">
                         <Box sx={{ width: '100%' }}>
-                            <TextField
-                                fullWidth
-                                size="small"
-                                // `Row label=` renders a sibling <Typography>,
-                                // not an associated <label> — without this the
-                                // input has no accessible name.
-                                slotProps={{
-                                    htmlInput: {
-                                        'aria-label': 'Display Name',
-                                        maxLength: 100,
-                                    },
-                                }}
+                            <SspartTextField
                                 value={displayName}
-                                onChange={(e) => setDisplayName(e.target.value)}
-                                onBlur={commitName}
                                 onKeyDown={(e) =>
                                     e.key === 'Enter' && (e.target as HTMLInputElement).blur()
                                 }
-                            />
+                                onChange={setDisplayName}
+                                onBlur={commitName}
+                                aria-label='Display Name'
+                                maxLength={100} />
                             <Typography sx={{ fontSize: 11, color: COLOR.text.secondary, mt: 0.5 }}>
                                 Shown on your assignee chip across the app.
                             </Typography>

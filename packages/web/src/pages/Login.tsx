@@ -2,12 +2,13 @@ import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import Divider from '@mui/material/Divider';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import { AtlasApiError } from '../api/api.js';
 import { AuthCard } from '../components/AuthCard.js';
 import { useAuthConfig, useLogin, useSetupStatus } from '../hooks/useAuth.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 const ERROR_COPY: Record<string, string> = {
     domain_not_allowed: "Your email domain isn't allowed to sign in to this Atlas. Ask your Atlas admin to add it under Admin → SSO → Allowed domains.",
@@ -54,23 +55,21 @@ export function Login() {
                 {sso && config?.local_login_enabled && <Divider>or</Divider>}
                 {config?.local_login_enabled && (
                     <Stack component="form" spacing={1} onSubmit={submit} noValidate>
-                        <TextField
+                        <SspartTextField
                             label="Email"
                             type="email"
                             autoComplete="username"
                             value={email}
-                            onChange={(e) => setEmail(e.target.value)}
                             required
                             autoFocus
-                        />
-                        <TextField
+                            onChange={setEmail} />
+                        <SspartTextField
                             label="Password"
                             type="password"
                             autoComplete="current-password"
                             value={password}
-                            onChange={(e) => setPassword(e.target.value)}
                             required
-                        />
+                            onChange={setPassword} />
                         <SspartButton
                             tone={sso ? 'neutral' : 'brand'}
                             variant={sso ? 'outline' : 'solid'}

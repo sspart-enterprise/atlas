@@ -1,7 +1,5 @@
 import { useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import MenuItem from '@mui/material/MenuItem';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IUserConnection, OAuthProvider } from '@atlas/shared';
 import { api } from '../../api/api.js';
@@ -11,6 +9,8 @@ import { COLOR } from '../../theme/colors.js';
 import { SettingsSection } from './SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartSelect } from '@sspart/ui/inputs';
 
 const COPY: Record<OAuthProvider, { title: string; subtitle: string }> = {
     atlassian: {
@@ -90,21 +90,18 @@ function ConnectionCard({ c }: { c: IUserConnection }) {
                           : 'Not available yet: an org admin sets up the OAuth app in Admin → OAuth apps.'}
                 </Typography>
                 {c.connected && c.sites.length > 1 && (
-                    <TextField
-                        select
-                        size="small"
-                        label="Jira site"
-                        value={c.sites.find((s) => s.url === c.site_url)?.id ?? ''}
-                        // Switching sites is a reconnect for that site: the grant is the same.
-                        onChange={(e) => window.location.assign(api.connections.startUrl(c.provider, e.target.value))}
-                        sx={{ minWidth: 220 }}
-                    >
-                        {c.sites.map((s) => (
-                            <MenuItem key={s.id} value={s.id}>
-                                {s.name} · {s.url}
-                            </MenuItem>
-                        ))}
-                    </TextField>
+                    <Box sx={{ minWidth: 220 }}>
+                        <SspartSelect
+                            label="Jira site"
+                            value={c.sites.find((s) => s.url === c.site_url)?.id ?? ''}
+                            onChange={(v) => window.location.assign(api.connections.startUrl(c.provider, v))}
+                            options={c.sites.map((s) => (
+                                ({
+                                    value: s.id,
+                                    label: `${s.name} · ${s.url}`
+                                })
+                            ))} />
+                    </Box>
                 )}
                 {c.connected ? (
                     <SspartButton

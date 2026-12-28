@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import TextField from '@mui/material/TextField';
 import type { IssueType } from '@atlas/shared';
 import { useCreateIssueExternalLink } from '../hooks/useIssueExternalLinks.js';
 import { useToast } from '../hooks/useToast.js';
@@ -12,6 +11,8 @@ import {
 } from '../utils/githubUrls.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 interface Props {
     open: boolean;
@@ -92,26 +93,21 @@ export function AddPrLinkDialog({ open, onClose, issueType, issueId }: Props) {
                     {createLink.isPending ? 'Adding…' : 'Add link'}
                 </SspartButton>
             </>}>
-            <TextField
-                fullWidth
+            <SspartTextField
                 autoFocus
-                size="small"
                 placeholder={`https://${host}/owner/repo/pull/123`}
                 value={url}
-                onChange={(e) => {
-                    setUrl(e.target.value);
-                    if (error) setError(null);
-                }}
                 onKeyDown={(e) => {
                     if (e.key === 'Enter') void handleSubmit();
                 }}
-                error={Boolean(error)}
-                helperText={error ?? ' '}
                 disabled={createLink.isPending}
-                slotProps={{
-                    htmlInput: { 'aria-label': 'Pull request URL' },
+                error={error}
+                hint=' '
+                onChange={(v) => {
+                    setUrl(v);
+                    if (error) setError(null);
                 }}
-            />
+                aria-label='Pull request URL' />
         </SspartDialog>
     );
 }

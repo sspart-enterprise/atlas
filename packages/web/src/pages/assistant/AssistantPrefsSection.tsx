@@ -1,8 +1,5 @@
 import { useEffect, useState } from 'react';
-import FormControlLabel from '@mui/material/FormControlLabel';
 import Stack from '@mui/material/Stack';
-import Switch from '@mui/material/Switch';
-import TextField from '@mui/material/TextField';
 import {
     useAssistantDigest,
     useAssistantMemory,
@@ -13,6 +10,8 @@ import {
 import { useToast } from '../../hooks/useToast.js';
 import { SettingsSection } from '../settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
 
 // ADR 0052 — a person's assistant settings: the morning digest (a daily
 // assistant reminder) and the notes it remembers about them.
@@ -32,19 +31,19 @@ function Digest() {
         );
     return (
         <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-            <FormControlLabel
-                control={<Switch checked={!!data?.enabled} disabled={!data || save.isPending} onChange={(e) => apply(e.target.checked)} />}
+            <SspartSwitch
+                size='small'
                 label="Morning digest"
-            />
-            <TextField
+                checked={!!data?.enabled}
+                disabled={!data || save.isPending}
+                onChange={apply} />
+            <SspartTextField
                 type="time"
-                size="small"
                 label="At"
                 value={time}
-                onChange={(e) => setTime(e.target.value)}
+                onChange={setTime}
                 onBlur={() => data?.enabled && time !== data.time_of_day && apply(true)}
-                slotProps={{ htmlInput: { 'aria-label': 'Digest time' } }}
-            />
+                aria-label='Digest time' />
         </Stack>
     );
 }
@@ -60,16 +59,15 @@ function Memory() {
     const dirty = !!data && body !== data.body_md;
     return (
         <Stack spacing={1}>
-            <TextField
+            <SspartTextField
                 label="What the assistant remembers about you"
                 multiline
                 minRows={3}
                 maxRows={12}
                 value={body}
-                onChange={(e) => setBody(e.target.value)}
-                helperText={`${body.length}/4000. The assistant adds lines when you tell it something lasting ("my main project is Billing"); edit or clear them here.`}
-                error={body.length > 4000}
-            />
+                error={body.length > 4000 ? `${body.length}/4000. The assistant adds lines when you tell it something lasting ("my main project is Billing"); edit or clear them here.` : null}
+                hint={`${body.length}/4000. The assistant adds lines when you tell it something lasting ("my main project is Billing"); edit or clear them here.`}
+                onChange={setBody} />
             <Stack direction="row" spacing={1}>
                 <SspartButton
                     disabled={!dirty || body.length > 4000 || save.isPending}

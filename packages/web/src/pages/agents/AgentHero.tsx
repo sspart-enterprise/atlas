@@ -1,7 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
 import type { IAgent } from '@atlas/shared';
 import { useUpdateAgent } from '../../hooks/useAgents.js';
 import { useToast } from '../../hooks/useToast.js';
@@ -25,6 +24,8 @@ import { SspartIcon } from '@sspart/ui/icon';
 import { iconFor } from '../../theme/icons.js';
 
 import { SspartButton, SspartIconButton } from '@sspart/ui/button';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 function hexToRgba(hex: string, alpha: number): string {
     const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex.replace('#', ''));
@@ -144,36 +145,28 @@ export const AgentHero = memo(function AgentHero({
                         }}
                     >
                         {editingTitle && isAdmin ? (
-                            <TextField
-                                inputRef={titleInputRef}
-                                value={titleDraft}
-                                onChange={(e) => setTitleDraft(e.target.value)}
-                                onBlur={commitTitle}
-                                onKeyDown={(e) => {
-                                    if (e.key === 'Enter') commitTitle();
-                                    if (e.key === 'Escape') {
-                                        setTitleDraft(agent.name);
-                                        setEditingTitle(false);
-                                    }
-                                }}
-                                size="small"
-                                autoFocus
-                                disabled={updateAgent.isPending}
+                            <Box
                                 sx={{
                                     flex: '1 1 220px',
                                     minWidth: 220,
-                                    maxWidth: '100%',
-                                    '& .MuiOutlinedInput-input': {
-                                        fontSize: '1.6rem',
-                                        fontWeight: 700,
-                                        py: 0.25,
-                                        color: COLOR.text.primary,
-                                    },
-                                }}
-                                slotProps={{
-                                    htmlInput: { maxLength: 100 },
-                                }}
-                            />
+                                    maxWidth: '100%'
+                                }}>
+                                <SspartTextField
+                                    value={titleDraft}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter') commitTitle();
+                                        if (e.key === 'Escape') {
+                                            setTitleDraft(agent.name);
+                                            setEditingTitle(false);
+                                        }
+                                    }}
+                                    autoFocus
+                                    disabled={updateAgent.isPending}
+                                    onChange={setTitleDraft}
+                                    onBlur={commitTitle}
+                                    ref={titleInputRef}
+                                    maxLength={100} />
+                            </Box>
                         ) : (
                             <Box
                                 onClick={isAdmin ? () => setEditingTitle(true) : undefined}

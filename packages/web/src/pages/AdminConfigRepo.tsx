@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IConfigRepo } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
@@ -22,6 +20,8 @@ import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
 
 function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
     const toast = useToast();
@@ -62,42 +62,33 @@ function ConfigRepoForm({ saved }: { saved: IConfigRepo }) {
                 );
             }}
         >
-            <TextField
+            <SspartTextField
                 label="Repository URL"
                 value={url}
-                onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://github.com/acme/atlas-config.git"
-                helperText="A private repo only this server pushes to. Leave empty to turn backups off."
-            />
-            <TextField
-                select
+                hint="A private repo only this server pushes to. Leave empty to turn backups off."
+                onChange={setUrl} />
+            <SspartSelect
                 label="Service credential"
                 // Empty until the list has it: while it loads, or if that credential was deleted.
                 value={credentials.some((c) => c.id === credentialId) ? credentialId : ''}
-                onChange={(e) => setCredentialId(e.target.value)}
-                helperText="Needs write access to the repo. Add one under Service credentials."
-            >
-                {credentials.map((c) => (
-                    <MenuItem key={c.id} value={c.id}>
-                        {c.label}
-                    </MenuItem>
-                ))}
-            </TextField>
-            <TextField
-                label="Branch"
-                required
-                value={branch}
-                onChange={(e) => setBranch(e.target.value)}
-            />
-            <TextField
+                hint="Needs write access to the repo. Add one under Service credentials."
+                onChange={setCredentialId}
+                options={credentials.map((c) => (
+                    ({
+                        value: c.id,
+                        label: c.label
+                    })
+                ))} />
+            <SspartTextField label="Branch" required value={branch} onChange={setBranch} />
+            <SspartTextField
                 label="Back up every (minutes)"
                 required
                 type="number"
                 value={every}
-                onChange={(e) => setEvery(e.target.value)}
-                error={!intervalOk}
-                helperText="A backup is only committed when the configuration changed. At least 5."
-            />
+                error={!intervalOk ? "A backup is only committed when the configuration changed. At least 5." : null}
+                hint="A backup is only committed when the configuration changed. At least 5."
+                onChange={setEvery} />
             {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
             {configured && saved.last_sync_at && (
                 <SspartAlert tone={saved.last_ok ? 'success' : 'error'}>

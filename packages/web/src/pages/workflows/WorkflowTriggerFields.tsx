@@ -1,9 +1,9 @@
 import Box from '@mui/material/Box';
-import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
 import { WORKFLOW_TRIGGERS, type IWorkflow } from '@atlas/shared';
 import { SchedulePresetFields } from '../../components/SchedulePresetFields.js';
 import { TRIGGER_LABEL } from './labels.js';
+
+import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
 
 interface Props {
     workflow: IWorkflow;
@@ -26,29 +26,26 @@ export function WorkflowTriggerFields({ workflow: wf, onChange, columns = 2 }: P
 
     return (
         <Box>
-            <TextField
-                select
-                label="Trigger"
-                size="small"
-                value={wf.trigger}
-                onChange={(e) => {
-                    const trigger = e.target.value as IWorkflow['trigger'];
-                    // The API rejects a schedule trigger without a preset.
-                    onChange(
-                        trigger === 'schedule' && !wf.schedule_preset
-                            ? { trigger, schedule_preset: 'daily', schedule_time_of_day: '09:00' }
-                            : { trigger }
-                    );
-                }}
-                fullWidth
-                sx={{ mb: wf.trigger === 'schedule' ? 1.5 : 0 }}
-            >
-                {WORKFLOW_TRIGGERS.map((t) => (
-                    <MenuItem key={t} value={t}>
-                        {TRIGGER_LABEL[t]}
-                    </MenuItem>
-                ))}
-            </TextField>
+            <Box sx={{ mb: wf.trigger === 'schedule' ? 1.5 : 0 }}>
+                <SspartSelect
+                    label="Trigger"
+                    value={wf.trigger}
+                    onChange={(v) => {
+                        const trigger = v as IWorkflow['trigger'];
+                        // The API rejects a schedule trigger without a preset.
+                        onChange(
+                            trigger === 'schedule' && !wf.schedule_preset
+                                ? { trigger, schedule_preset: 'daily', schedule_time_of_day: '09:00' }
+                                : { trigger }
+                        );
+                    }}
+                    options={WORKFLOW_TRIGGERS.map((t) => (
+                        ({
+                            value: t,
+                            label: TRIGGER_LABEL[t]
+                        })
+                    ))} />
+            </Box>
             {wf.trigger === 'schedule' && (
                 <>
                     <SchedulePresetFields
@@ -71,16 +68,12 @@ export function WorkflowTriggerFields({ workflow: wf, onChange, columns = 2 }: P
                         }
                     />
                     {needsTime && (
-                        <TextField
+                        <SspartTextField
                             label="Time of day"
                             type="time"
-                            size="small"
                             value={wf.schedule_time_of_day ?? '09:00'}
-                            onChange={(e) =>
-                                onChange({ schedule_time_of_day: e.target.value || null })
-                            }
-                            fullWidth
-                        />
+                            onChange={(v) =>
+                                onChange({ schedule_time_of_day: v || null })} />
                     )}
                 </>
             )}

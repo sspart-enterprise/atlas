@@ -3,7 +3,6 @@ import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import LinearProgress from '@mui/material/LinearProgress';
 import Link from '@mui/material/Link';
-import Switch from '@mui/material/Switch';
 import Typography from '@mui/material/Typography';
 import type { IFailureHint, ITask, IWorkflowQueueEntry, IWorkflowRunSummary } from '@atlas/shared';
 import { FixHint } from '../../components/FixHint.js';
@@ -16,6 +15,8 @@ import { PriorityChip } from '../../components/PriorityChip.js';
 import { WorkflowRunStatusChip } from '../workflows/WorkflowRunStatusChip.js';
 import type { AgentSummary } from '../../api/types.js';
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartSwitch } from '@sspart/ui/inputs';
 
 interface Props {
     entry: IWorkflowQueueEntry;
@@ -215,12 +216,12 @@ export function WorkflowQueueCard({
                         {active ? 'Active' : 'Paused'}
                     </Typography>
                     {onToggleActive && (
-                        <Switch
-                            size="small"
+                        <SspartSwitch
+                            size='small'
+                            label={`${wf.name} active`}
+                            hideLabel
                             checked={active}
-                            onChange={(e) => onToggleActive(e.target.checked)}
-                            slotProps={{ input: { 'aria-label': `${wf.name} active` } }}
-                        />
+                            onChange={onToggleActive} />
                     )}
                 </Box>
             </Box>

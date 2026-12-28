@@ -2,14 +2,12 @@ import Link from '@mui/material/Link';
 import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import MenuItem from '@mui/material/MenuItem';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableRow from '@mui/material/TableRow';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { PROJECT_ROLES, type ITeamDetail, type IUser, type ProjectRole } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
@@ -34,6 +32,8 @@ import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
 
 const ROLE_LABEL: Record<ProjectRole, string> = { admin: 'Admin', member: 'Member', viewer: 'Viewer' };
 
@@ -68,13 +68,12 @@ function TeamNameDialog({ team, open, onClose }: { team: ITeamDetail | null; ope
                 </SspartButton>
             </>}>
             <Stack spacing={1} sx={{ pt: 0.5 }}>
-                <TextField label="Team name" value={name} onChange={(e) => setName(e.target.value)} autoFocus required />
-                <TextField
+                <SspartTextField label="Team name" value={name} autoFocus required onChange={setName} />
+                <SspartTextField
                     label="IdP group"
                     value={idpGroup}
-                    onChange={(e) => setIdpGroup(e.target.value)}
-                    helperText="People in this group join the team as Member when they sign in with SSO, and leave it when they leave the group. Use the exact value your IdP sends (Entra ID: the group's Object ID). People added by hand who are not in the group are removed at their next sign-in."
-                />
+                    hint={"People in this group join the team as Member when they sign in with SSO, and leave it when they leave the group. Use the exact value your IdP sends (Entra ID: the group's Object ID). People added by hand who are not in the group are removed at their next sign-in."}
+                    onChange={setIdpGroup} />
                 {error && <SspartAlert tone="error">{error.message}</SspartAlert>}
             </Stack>
         </SspartDialog>
@@ -144,22 +143,18 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
                                     <Typography sx={{ fontSize: 12, color: COLOR.text.secondary }}>{m.email}</Typography>
                                 </TableCell>
                                 <TableCell>
-                                    <TextField
-                                        select
-                                        size="small"
+                                    <SspartSelect
                                         value={m.role}
                                         disabled={setMember.isPending}
-                                        onChange={(e) =>
-                                            setMember.mutate({ teamId: team.id, userId: m.user_id, role: e.target.value as ProjectRole })
-                                        }
-                                        slotProps={{ htmlInput: { 'aria-label': `Team role for ${m.display_name}` } }}
-                                    >
-                                        {PROJECT_ROLES.map((r) => (
-                                            <MenuItem key={r} value={r}>
-                                                {ROLE_LABEL[r]}
-                                            </MenuItem>
-                                        ))}
-                                    </TextField>
+                                        onChange={(v) =>
+                                            setMember.mutate({ teamId: team.id, userId: m.user_id, role: v as ProjectRole })}
+                                        aria-label={`Team role for ${m.display_name}`}
+                                        options={PROJECT_ROLES.map((r) => (
+                                            ({
+                                                value: r,
+                                                label: ROLE_LABEL[r]
+                                            })
+                                        ))} />
                                 </TableCell>
                                 <TableCell align="right">
                                     <SspartButton
@@ -176,39 +171,34 @@ function TeamCard({ team, users }: { team: ITeamDetail; users: IUser[] }) {
                 </Table>
             )}
             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap', mb: 1.5 }}>
-                <TextField
-                    select
-                    size="small"
-                    label="Person"
-                    value={userId}
-                    onChange={(e) => setUserId(e.target.value)}
-                    sx={{ minWidth: 240 }}
-                >
-                    {candidates.length === 0 && (
-                        <MenuItem value="" disabled>
-                            Everyone is already on this team
-                        </MenuItem>
-                    )}
-                    {candidates.map((u) => (
-                        <MenuItem key={u.id} value={u.id}>
-                            {u.display_name} ({u.email})
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <TextField
-                    select
-                    size="small"
-                    label="Role"
-                    value={role}
-                    onChange={(e) => setRole(e.target.value as ProjectRole)}
-                    sx={{ minWidth: 130 }}
-                >
-                    {PROJECT_ROLES.map((r) => (
-                        <MenuItem key={r} value={r}>
-                            {ROLE_LABEL[r]}
-                        </MenuItem>
-                    ))}
-                </TextField>
+                <Box sx={{ minWidth: 240 }}>
+                    <SspartSelect
+                        label="Person"
+                        value={userId}
+                        onChange={setUserId}
+                        options={[...(candidates.length === 0 ? [{
+                            value: "",
+                            label: 'Everyone is already on this team',
+                            disabled: true
+                        }] : []), ...candidates.map((u) => (
+                            ({
+                                value: u.id,
+                                label: `${u.display_name} (${u.email})`
+                            })
+                        ))]} />
+                </Box>
+                <Box sx={{ minWidth: 130 }}>
+                    <SspartSelect
+                        label="Role"
+                        value={role}
+                        onChange={(v) => setRole(v as ProjectRole)}
+                        options={PROJECT_ROLES.map((r) => (
+                            ({
+                                value: r,
+                                label: ROLE_LABEL[r]
+                            })
+                        ))} />
+                </Box>
                 <SspartButton
                     tone='neutral'
                     variant='outline'

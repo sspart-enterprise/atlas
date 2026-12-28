@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IUser, OrgRole } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
@@ -24,6 +22,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
 
 function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     const create = useCreateUser();
@@ -68,35 +68,25 @@ function AddUserDialog({ open, onClose }: { open: boolean; onClose: () => void }
                 </SspartButton>
             </>}>
             <Stack spacing={1} sx={{ pt: 0.5 }}>
-                <TextField
-                    label="Email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                />
-                <TextField
-                    label="Name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    required
-                />
-                <TextField
-                    select
+                <SspartTextField label="Email" type="email" value={email} required onChange={setEmail} />
+                <SspartTextField label="Name" value={name} required onChange={setName} />
+                <SspartSelect
                     label="Org role"
                     value={role}
-                    onChange={(e) => setRole(e.target.value as OrgRole)}
-                >
-                    <MenuItem value="member">Member</MenuItem>
-                    <MenuItem value="admin">Admin</MenuItem>
-                </TextField>
-                <TextField
+                    onChange={(v) => setRole(v as OrgRole)}
+                    options={[{
+                        value: "member",
+                        label: 'Member'
+                    }, {
+                        value: "admin",
+                        label: 'Admin'
+                    }]} />
+                <SspartTextField
                     label="Password (optional)"
                     type="password"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    helperText="Leave empty for an SSO account: it links on the person's first sign-in. At least 12 characters otherwise."
-                />
+                    hint={"Leave empty for an SSO account: it links on the person's first sign-in. At least 12 characters otherwise."}
+                    onChange={setPassword} />
                 {create.error && <SspartAlert tone="error">{create.error.message}</SspartAlert>}
             </Stack>
         </SspartDialog>
@@ -121,17 +111,16 @@ function SetPasswordDialog({ u, onClose }: { u: IUser; onClose: () => void }) {
                     Set password
                 </SspartButton>
             </>}>
-            <TextField
-                autoFocus
-                fullWidth
-                type="password"
-                label="New password"
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                helperText="At least 12 characters. They are signed out everywhere and sign in with this."
-                sx={{ mt: 0.5 }}
-            />
+            <Box sx={{ mt: 0.5 }}>
+                <SspartTextField
+                    autoFocus
+                    type="password"
+                    label="New password"
+                    autoComplete="new-password"
+                    value={password}
+                    hint="At least 12 characters. They are signed out everywhere and sign in with this."
+                    onChange={setPassword} />
+            </Box>
             {update.error && (
                 <Box
                     sx={{
@@ -160,44 +149,44 @@ function UserRow({ u, me, users }: { u: IUser; me: IUser; users: IUser[] }) {
                 </Typography>
             </TableCell>
             <TableCell>
-                <TextField
-                    select
-                    size="small"
+                <SspartSelect
                     value={u.org_role}
                     disabled={update.isPending}
-                    onChange={(e) => {
-                        const role = e.target.value as OrgRole;
+                    onChange={(v) => {
+                        const role = v as OrgRole;
                         // Demoting yourself locks you out of Admin at once: ask first.
                         if (u.id === me.id && role !== 'admin') setConfirmSelfDemote(true);
                         else update.mutate({ id: u.id, org_role: role });
                     }}
-                    slotProps={{ htmlInput: { 'aria-label': `Org role for ${u.display_name}` } }}
-                >
-                    <MenuItem value="member">Member</MenuItem>
-                    <MenuItem value="admin">Admin</MenuItem>
-                </TextField>
+                    aria-label={`Org role for ${u.display_name}`}
+                    options={[{
+                        value: "member",
+                        label: 'Member'
+                    }, {
+                        value: "admin",
+                        label: 'Admin'
+                    }]} />
             </TableCell>
             <TableCell>
-                <TextField
-                    select
-                    size="small"
-                    value={u.manager_id ?? ''}
-                    disabled={update.isPending}
-                    onChange={(e) =>
-                        update.mutate({ id: u.id, manager_id: e.target.value || null })
-                    }
-                    slotProps={{ htmlInput: { 'aria-label': `${u.display_name} reports to` } }}
-                    sx={{ minWidth: 140 }}
-                >
-                    <MenuItem value="">No one</MenuItem>
-                    {users
-                        .filter((o) => o.id !== u.id)
-                        .map((o) => (
-                            <MenuItem key={o.id} value={o.id}>
-                                {o.display_name}
-                            </MenuItem>
-                        ))}
-                </TextField>
+                <Box sx={{ minWidth: 140 }}>
+                    <SspartSelect
+                        value={u.manager_id ?? ''}
+                        disabled={update.isPending}
+                        onChange={(v) =>
+                            update.mutate({ id: u.id, manager_id: v || null })}
+                        aria-label={`${u.display_name} reports to`}
+                        options={[{
+                            value: "",
+                            label: 'No one'
+                        }, ...users
+                            .filter((o) => o.id !== u.id)
+                            .map((o) => (
+                                ({
+                                    value: o.id,
+                                    label: o.display_name
+                                })
+                            ))]} />
+                </Box>
             </TableCell>
             <TableCell sx={{ fontSize: 13 }}>{u.has_password ? 'Local' : 'SSO'}</TableCell>
             <TableCell sx={{ fontSize: 13 }}>{active ? 'Active' : 'Deactivated'}</TableCell>

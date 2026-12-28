@@ -1,7 +1,5 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import type { IWorkflowImportResult } from '@atlas/shared';
@@ -15,6 +13,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartSelect } from '@sspart/ui/inputs';
 
 export function importDetail(r: IWorkflowImportResult): string {
     return [
@@ -91,19 +91,16 @@ export function ImportWorkflowDialog({ open, onClose }: { open: boolean; onClose
                 it, and any agent it uses that you don&apos;t have is installed from the bundle.
                 Agents you already have are used as they are.
             </Typography>
-            <TextField
-                select
+            <SspartSelect
                 label="Project"
                 value={projectId}
-                onChange={(e) => setProjectId(e.target.value)}
-                fullWidth
-            >
-                {projects.map((p) => (
-                    <MenuItem key={p.id} value={p.id}>
-                        {p.name}
-                    </MenuItem>
-                ))}
-            </TextField>
+                onChange={setProjectId}
+                options={projects.map((p) => (
+                    ({
+                        value: p.id,
+                        label: p.name
+                    })
+                ))} />
             <Box
                 role="button"
                 tabIndex={0}

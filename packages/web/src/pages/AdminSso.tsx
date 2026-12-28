@@ -3,7 +3,6 @@ import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
-import TextField from '@mui/material/TextField';
 import type { IOrgSettings, SsoProtocol } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
@@ -16,6 +15,8 @@ import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 function OidcForm({ org }: { org: IOrgSettings }) {
     const save = useUpdateSso();
@@ -59,58 +60,45 @@ function OidcForm({ org }: { org: IOrgSettings }) {
                 );
             }}
         >
-            <TextField
+            <SspartTextField
                 label="Issuer URL"
                 required
                 value={issuer}
-                onChange={(e) => setIssuer(e.target.value)}
-                helperText="Your identity provider's OIDC issuer, e.g. https://login.example.com"
-            />
-            <TextField
-                label="Client ID"
-                required
-                value={clientId}
-                onChange={(e) => setClientId(e.target.value)}
-            />
-            <TextField
+                hint={"Your identity provider's OIDC issuer, e.g. https://login.example.com"}
+                onChange={setIssuer} />
+            <SspartTextField label="Client ID" required value={clientId} onChange={setClientId} />
+            <SspartTextField
                 label="Client secret"
                 type="password"
                 autoComplete="new-password"
                 value={secret}
-                onChange={(e) => setSecret(e.target.value)}
-                helperText={
-                    org.oidc_client_secret_set
-                        ? 'A secret is saved. Leave blank to keep it.'
-                        : 'No secret saved yet. Single sign-on needs one.'
-                }
-            />
-            <TextField
+                hint={org.oidc_client_secret_set
+                    ? 'A secret is saved. Leave blank to keep it.'
+                    : 'No secret saved yet. Single sign-on needs one.'}
+                onChange={setSecret} />
+            <SspartTextField
                 label="Allowed domains"
                 required
                 value={domains}
-                onChange={(e) => setDomains(e.target.value)}
-                helperText="Comma-separated email domains that may sign in, e.g. example.com"
-            />
-            <TextField
+                hint="Comma-separated email domains that may sign in, e.g. example.com"
+                onChange={setDomains} />
+            <SspartTextField
                 label="Admin group"
                 required
                 value={adminGroup}
-                onChange={(e) => setAdminGroup(e.target.value)}
-                helperText="Members of this group sign in as org admins."
-            />
-            <TextField
+                hint="Members of this group sign in as org admins."
+                onChange={setAdminGroup} />
+            <SspartTextField
                 label="Groups claim"
                 required
                 value={groupsClaim}
-                onChange={(e) => setGroupsClaim(e.target.value)}
-                helperText="The claim that lists a person's groups. Okta and Keycloak: groups. Entra ID: groups (it sends group Object IDs)."
-            />
-            <TextField
+                hint={"The claim that lists a person's groups. Okta and Keycloak: groups. Entra ID: groups (it sends group Object IDs)."}
+                onChange={setGroupsClaim} />
+            <SspartTextField
                 label="Extra scope"
                 value={groupsScope}
-                onChange={(e) => setGroupsScope(e.target.value)}
-                helperText="Requested with openid email profile. Okta needs groups. Leave blank for Entra ID and Google."
-            />
+                hint="Requested with openid email profile. Okta needs groups. Leave blank for Entra ID and Google."
+                onChange={setGroupsScope} />
             {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
             {save.isSuccess && !save.isPending && (
                 <SspartAlert tone="success">Single sign-on saved.</SspartAlert>

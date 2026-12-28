@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import type { IOAuthApps, OAuthProvider } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
@@ -13,6 +12,8 @@ import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 const APPS: Record<OAuthProvider, { title: string; subtitle: string }> = {
     atlassian: {
@@ -76,31 +77,29 @@ function AppForm({ provider, saved }: { provider: OAuthProvider; saved: IOAuthAp
                     );
                 }}
             >
-                <TextField
+                <SspartTextField
                     label="Callback URL"
                     value={saved[`${provider}_callback_url`]}
-                    slotProps={{ input: { readOnly: true }, htmlInput: { 'aria-label': `${copy.title} callback URL` } }}
                     onFocus={(e) => e.target.select()}
-                    helperText="Read-only: copy it into the app's settings."
-                />
-                <TextField label="Client ID" value={clientId} onChange={(e) => setClientId(e.target.value)} />
-                <TextField
+                    hint={"Read-only: copy it into the app's settings."}
+                    readOnly
+                    aria-label={`${copy.title} callback URL`} />
+                <SspartTextField label="Client ID" value={clientId} onChange={setClientId} />
+                <SspartTextField
                     label="Client secret"
                     type="password"
                     autoComplete="off"
                     value={secret}
-                    onChange={(e) => setSecret(e.target.value)}
                     placeholder={secretSet ? 'Stored. Type to replace.' : ''}
-                    helperText="Stored encrypted and never shown again. Clear the client ID to remove the app."
-                />
+                    hint="Stored encrypted and never shown again. Clear the client ID to remove the app."
+                    onChange={setSecret} />
                 {provider === 'azure_devops' && (
-                    <TextField
+                    <SspartTextField
                         label="Tenant (optional)"
                         value={tenant}
-                        onChange={(e) => setTenant(e.target.value)}
                         placeholder="contoso.onmicrosoft.com"
-                        helperText="Leave empty to let anyone with a work or school account sign in. Set your tenant ID or domain to allow only your organisation."
-                    />
+                        hint="Leave empty to let anyone with a work or school account sign in. Set your tenant ID or domain to allow only your organisation."
+                        onChange={setTenant} />
                 )}
                 {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
                 <Box>

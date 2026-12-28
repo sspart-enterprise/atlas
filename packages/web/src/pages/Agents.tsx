@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import TextField from '@mui/material/TextField';
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
 import InputLabel from '@mui/material/InputLabel';
@@ -45,6 +44,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartSkeleton } from '@sspart/ui/loading';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 const CATEGORIES_ORDER: AgentCategory[] = ['software-dev', 'marketing', 'content', 'design'];
 
@@ -551,14 +552,12 @@ export function Agents() {
                         {saving ? 'Adding…' : 'Add Agent'}
                     </SspartButton>
                 </>}>
-                <TextField
+                <SspartTextField
                     label="Agent name"
-                    fullWidth
                     value={newAgent.name}
-                    onChange={(e) => setNewAgent((p) => ({ ...p, name: e.target.value }))}
                     placeholder="e.g. PO Writer · Frontend"
                     autoFocus
-                />
+                    onChange={(v) => setNewAgent((p) => ({ ...p, name: v }))} />
                 <FormControl fullWidth>
                     <InputLabel id="add-agent-category">Category</InputLabel>
                     <Select

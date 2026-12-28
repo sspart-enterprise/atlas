@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
-import TextField from '@mui/material/TextField';
 import type { IProject } from '@atlas/shared';
 import { useUpdateProject } from '../../hooks/useProjects.js';
 import { useToast } from '../../hooks/useToast.js';
@@ -10,6 +9,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -86,14 +87,10 @@ export function RenameProjectModal({ open, project, displayId, onClose }: Props)
                 </SspartButton>
             </>}>
 
-
-            <TextField
-                fullWidth
+            <SspartTextField
                 autoFocus
-                size="small"
                 label="Project name"
                 value={draft}
-                onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
                     if (e.key === 'Enter' && canSave) {
                         e.preventDefault();
@@ -101,11 +98,8 @@ export function RenameProjectModal({ open, project, displayId, onClose }: Props)
                     }
                 }}
                 disabled={updateProject.isPending}
-                slotProps={{
-                    htmlInput: { maxLength: 120 },
-                }}
-            />
-
+                onChange={setDraft}
+                maxLength={120} />
 
             {error && (
                 <Box
@@ -117,7 +111,6 @@ export function RenameProjectModal({ open, project, displayId, onClose }: Props)
                     </SspartAlert>
                 </Box>
             )}
-
 
         </SspartDialog>
     );

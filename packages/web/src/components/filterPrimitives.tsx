@@ -2,13 +2,13 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
-import InputAdornment from '@mui/material/InputAdornment';
 import { COLOR } from '../theme/colors.js';
 
 import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 // ── Pill-style primary filter ─────────────────────────────────────────────
 
@@ -233,50 +233,34 @@ export function SearchPillTextField({
     }, []);
 
     return (
-        <TextField
-            label={label ?? 'Search'}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            inputRef={inputRef}
+        <Box
             sx={{
                 width: { xs: '100%', md: 'auto' },
                 minWidth: { xs: 0, md: minWidth },
-            }}
-            slotProps={{
-                input: {
-                    startAdornment: (
-                        <InputAdornment position="start">
-                            <SspartIcon
-                                name='search'
-                                size={18}
-                                style={{
-                                    color: COLOR.text.secondary
-                                }} />
-                        </InputAdornment>
-                    ),
-                    endAdornment: (
-                        <InputAdornment position="end">
-                            <Box
-                                component="span"
-                                sx={{
-                                    fontFamily: '"JetBrains Mono", monospace',
-                                    fontSize: 11,
-                                    color: COLOR.text.secondary,
-                                    border: `1px solid ${COLOR.border.base}`,
-                                    borderRadius: '4px',
-                                    px: 0.375,
-                                    py: 0.125,
-                                    lineHeight: 1.2,
-                                    display: { xs: 'none', md: 'inline-flex' },
-                                }}
-                            >
-                                /
-                            </Box>
-                        </InputAdornment>
-                    ),
-                },
-            }}
-        />
+            }}>
+            <SspartTextField
+                label={label ?? 'Search'}
+                value={value}
+                onChange={onChange}
+                ref={inputRef}
+                startIcon='search'
+                suffix={<Box
+                    component="span"
+                    sx={{
+                        fontFamily: '"JetBrains Mono", monospace',
+                        fontSize: 11,
+                        color: COLOR.text.secondary,
+                        border: `1px solid ${COLOR.border.base}`,
+                        borderRadius: '4px',
+                        px: 0.375,
+                        py: 0.125,
+                        lineHeight: 1.2,
+                        display: { xs: 'none', md: 'inline-flex' },
+                    }}
+                >
+                    /
+                </Box>} />
+        </Box>
     );
 }
 

@@ -1,7 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IProjectRepo } from '@atlas/shared';
 import { useProjectRepos, useUpdateProjectRepo } from '../../hooks/useProjectRepos.js';
@@ -21,6 +20,8 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 const SetupTestDialog = lazyNamed(() => import('./SetupTestDialog.js'), 'SetupTestDialog');
 const ProjectEnvSecretsModal = lazyNamed(() => import('./ProjectEnvSecretsModal.js'), 'ProjectEnvSecretsModal');
@@ -361,20 +362,17 @@ function SetupScriptsDialog({
                 </Box>
             )}
 
-            <TextField
-                fullWidth
-                size="small"
-                label="Test command"
-                value={testCmd}
-                onChange={(e) => setTestCmd(e.target.value)}
-                placeholder="make test"
-                helperText="Run by Script steps with no command and by agents as the declared suite"
-                slotProps={{
-                    htmlInput: { spellCheck: false, maxLength: 1000 },
-                    input: { sx: { fontFamily: MONO, fontSize: 12.5 } },
-                }}
-                sx={{ mb: 1 }}
-            />
+            <Box sx={{ mb: 1 }}>
+                <SspartTextField
+                    label="Test command"
+                    value={testCmd}
+                    placeholder="make test"
+                    hint="Run by Script steps with no command and by agents as the declared suite"
+                    onChange={setTestCmd}
+                    spellCheck={false}
+                    maxLength={1000}
+                    mono />
+            </Box>
 
             <SecretsHelp />
 
@@ -452,27 +450,16 @@ function ScriptEditor(props: {
                 </Box>
                 {props.label}
             </Typography>
-            <TextField
-                fullWidth
+            <SspartTextField
                 multiline
                 minRows={14}
                 maxRows={30}
                 value={props.value}
-                onChange={(e) => props.onChange(e.target.value)}
                 placeholder={props.placeholder}
-                slotProps={{
-                    htmlInput: { 'aria-label': props.ariaLabel, spellCheck: false },
-                    input: {
-                        sx: {
-                            fontFamily: MONO,
-                            fontSize: 12.5,
-                            lineHeight: 1.6,
-                            alignItems: 'flex-start',
-                            py: 0.75,
-                        },
-                    },
-                }}
-            />
+                onChange={(v) => props.onChange(v)}
+                aria-label={props.ariaLabel}
+                spellCheck={false}
+                mono />
         </Box>
     );
 }

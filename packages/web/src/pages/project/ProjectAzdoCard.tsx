@@ -2,9 +2,7 @@ import { useState } from 'react';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
-import FormControlLabel from '@mui/material/FormControlLabel';
 import MenuItem from '@mui/material/MenuItem';
-import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IAzdoSource, IProject } from '@atlas/shared';
@@ -42,6 +40,9 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
+
+
+import { SspartSelect, SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
 
 
 const MONO = '"JetBrains Mono", monospace';
@@ -372,25 +373,22 @@ function ConnectDialog({ current, onClose }: { current: string; onClose: () => v
                     {setKey.isPending ? 'Saving…' : 'Connect'}
                 </SspartButton>
             </>}>
-            <TextField
-                label="Organization URL"
-                value={orgUrl}
-                onChange={(e) => setOrgUrl(e.target.value)}
-                placeholder="https://dev.azure.com/your-org"
-                helperText="https://dev.azure.com/<organization> or https://<organization>.visualstudio.com"
-                fullWidth
-                autoFocus
-                sx={{ mt: 0.5 }}
-            />
-            <TextField
+            <Box sx={{ mt: 0.5 }}>
+                <SspartTextField
+                    label="Organization URL"
+                    value={orgUrl}
+                    placeholder="https://dev.azure.com/your-org"
+                    autoFocus
+                    hint="https://dev.azure.com/<organization> or https://<organization>.visualstudio.com"
+                    onChange={setOrgUrl} />
+            </Box>
+            <SspartTextField
                 label="Personal access token"
                 type="password"
                 autoComplete="off"
                 value={token}
-                onChange={(e) => setToken(e.target.value)}
-                helperText="Needs Work Items (Read & write) and Project and Team (Read). Comments appear as its owner."
-                fullWidth
-            />
+                hint="Needs Work Items (Read & write) and Project and Team (Read). Comments appear as its owner."
+                onChange={setToken} />
             {error && <SspartAlert tone="error">{error}</SspartAlert>}
         </SspartDialog>
     );
@@ -474,48 +472,42 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                 </SspartButton>
             </>}>
             {!source && (
-                <TextField
-                    select
-                    label="Azure project"
-                    value={effectiveProject}
-                    onChange={(e) => {
-                        setAzdoProjectId(e.target.value);
-                        setArea(null);
-                        setDoneState(null);
-                    }}
-                    fullWidth
-                    disabled={projects.isLoading}
-                    error={Boolean(projects.error)}
-                    helperText={projects.error ? errText(projects.error, 'Could not load the projects') : undefined}
-                    sx={{ mt: 0.5 }}
-                >
-                    {(projects.data ?? []).map((p) => (
-                        <MenuItem key={p.id} value={p.id}>
-                            {p.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
+                <Box sx={{ mt: 0.5 }}>
+                    <SspartSelect
+                        label="Azure project"
+                        value={effectiveProject}
+                        disabled={projects.isLoading}
+                        error={projects.error ? errText(projects.error, 'Could not load the projects') : null}
+                        onChange={(v) => {
+                            setAzdoProjectId(v);
+                            setArea(null);
+                            setDoneState(null);
+                        }}
+                        options={(projects.data ?? []).map((p) => (
+                            ({
+                                value: p.id,
+                                label: p.name
+                            })
+                        ))} />
+                </Box>
             )}
-            <TextField
-                select
+            <SspartSelect
                 label="Area path"
                 value={effectiveArea}
-                onChange={(e) => setArea(e.target.value)}
-                fullWidth
                 disabled={areas.isLoading}
-                error={Boolean(areas.error)}
-                helperText={
-                    areas.error
-                        ? errText(areas.error, 'Could not load the areas')
-                        : 'Work items under this area (and its children) are imported.'
-                }
-            >
-                {areaOptions.map((a) => (
-                    <MenuItem key={a} value={a} sx={{ fontFamily: MONO, fontSize: 13 }}>
-                        {a}
-                    </MenuItem>
-                ))}
-            </TextField>
+                error={Boolean(areas.error) ? areas.error
+                    ? errText(areas.error, 'Could not load the areas')
+                    : 'Work items under this area (and its children) are imported.' : null}
+                hint={areas.error
+                    ? errText(areas.error, 'Could not load the areas')
+                    : 'Work items under this area (and its children) are imported.'}
+                onChange={setArea}
+                options={areaOptions.map((a) => (
+                    ({
+                        value: a,
+                        label: a
+                    })
+                ))} />
             <Autocomplete
                 multiple
                 freeSolo
@@ -540,26 +532,23 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                     />
                 )}
             />
-            <TextField
-                select
+            <SspartSelect
                 label="Done state"
                 value={effectiveDone}
-                onChange={(e) => setDoneState(e.target.value)}
-                fullWidth
                 disabled={states.isLoading}
-                error={Boolean(states.error)}
-                helperText={
-                    states.error
-                        ? errText(states.error, 'Could not load the states')
-                        : 'Set on the work item when its Task is done; every type must have it.'
-                }
-            >
-                {stateOptions.map((s) => (
-                    <MenuItem key={s} value={s}>
-                        {s}
-                    </MenuItem>
-                ))}
-            </TextField>
+                error={Boolean(states.error) ? states.error
+                    ? errText(states.error, 'Could not load the states')
+                    : 'Set on the work item when its Task is done; every type must have it.' : null}
+                hint={states.error
+                    ? errText(states.error, 'Could not load the states')
+                    : 'Set on the work item when its Task is done; every type must have it.'}
+                onChange={setDoneState}
+                options={stateOptions.map((s) => (
+                    ({
+                        value: s,
+                        label: s
+                    })
+                ))} />
             <TextField
                 select
                 label="Repos"
@@ -586,18 +575,24 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                     </MenuItem>
                 ))}
             </TextField>
-            <TextField select label="Workflow" value={workflowId} onChange={(e) => setWorkflowId(e.target.value)} fullWidth>
-                <MenuItem value="">No workflow (leave Tasks as Draft)</MenuItem>
-                {options.map((w) => (
-                    <MenuItem key={w.id} value={w.id}>
-                        {w.name}
-                    </MenuItem>
-                ))}
-            </TextField>
-            <FormControlLabel
-                control={<Switch checked={personal} onChange={(e) => setPersonal(e.target.checked)} />}
+            <SspartSelect
+                label="Workflow"
+                value={workflowId}
+                onChange={setWorkflowId}
+                options={[{
+                    value: "",
+                    label: 'No workflow (leave Tasks as Draft)'
+                }, ...options.map((w) => (
+                    ({
+                        value: w.id,
+                        label: w.name
+                    })
+                ))]} />
+            <SspartSwitch
+                size='small'
                 label="Personal: each member adds their own query, run as them"
-            />
+                checked={personal}
+                onChange={setPersonal} />
             {error && <SspartAlert tone="error">{error}</SspartAlert>}
         </SspartDialog>
     );

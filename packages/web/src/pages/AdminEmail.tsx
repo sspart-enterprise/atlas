@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IEmailSettings, SmtpSecurity } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
@@ -19,6 +17,8 @@ import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
 
 const DEFAULT_PORT: Record<SmtpSecurity, number> = { starttls: 587, tls: 465, none: 25 };
 const DEFAULT_PORTS = Object.values(DEFAULT_PORT);
@@ -83,60 +83,48 @@ function EmailForm({ saved, adminEmail }: { saved: IEmailSettings; adminEmail: s
                 );
             }}
         >
-            <TextField
-                label="SMTP host"
-                required
-                value={host}
-                onChange={(e) => setHost(e.target.value)}
-            />
-            <TextField
+            <SspartTextField label="SMTP host" required value={host} onChange={setHost} />
+            <SspartTextField
                 label="Port"
                 required
                 type="number"
                 value={port}
-                onChange={(e) => setPort(e.target.value)}
-                error={!portOk}
-            />
-            <TextField
-                select
+                error={portOk ? null : '1 to 65535'}
+                onChange={setPort} />
+            <SspartSelect
                 label="Security"
                 value={security}
-                onChange={(e) => pickSecurity(e.target.value as SmtpSecurity)}
-                error={securityError}
-                helperText={
-                    securityError ? 'A username and password need STARTTLS or TLS' : undefined
-                }
-            >
-                <MenuItem value="starttls">STARTTLS (usually port 587)</MenuItem>
-                <MenuItem value="tls">TLS (usually port 465)</MenuItem>
-                <MenuItem value="none">None (unencrypted relay, usually port 25)</MenuItem>
-            </TextField>
-            <TextField
+                error={securityError ? 'A username and password need STARTTLS or TLS' : null}
+                onChange={(v) => pickSecurity(v as SmtpSecurity)}
+                options={[{
+                    value: "starttls",
+                    label: 'STARTTLS (usually port 587)'
+                }, {
+                    value: "tls",
+                    label: 'TLS (usually port 465)'
+                }, {
+                    value: "none",
+                    label: 'None (unencrypted relay, usually port 25)'
+                }]} />
+            <SspartTextField
                 label="Username"
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                helperText="Leave empty if the server needs no sign-in."
-            />
-            <TextField
+                hint="Leave empty if the server needs no sign-in."
+                onChange={setUsername} />
+            <SspartTextField
                 label="Password"
                 type="password"
                 autoComplete="new-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                slotProps={{
-                    htmlInput: {
-                        placeholder: saved.password_set ? 'Stored. Type to replace.' : '',
-                    },
-                }}
-            />
-            <TextField
+                onChange={setPassword}
+                placeholder={saved.password_set ? 'Stored. Type to replace.' : ''} />
+            <SspartTextField
                 label="From address"
                 required
                 type="email"
                 value={from}
-                onChange={(e) => setFrom(e.target.value)}
-                helperText="Notifications are sent from this address."
-            />
+                hint="Notifications are sent from this address."
+                onChange={setFrom} />
             {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                 <SspartButton type="submit" disabled={!dirty || !valid || save.isPending}>

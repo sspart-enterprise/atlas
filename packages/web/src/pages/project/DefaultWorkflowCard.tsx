@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import MenuItem from '@mui/material/MenuItem';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IProject } from '@atlas/shared';
 import { useUpdateProject } from '../../hooks/useProjects.js';
@@ -9,6 +7,8 @@ import { useWorkflows } from '../../hooks/useWorkflows.js';
 import { RetryAlert } from '../../components/ApiErrorAlert.js';
 import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
+
+import { SspartSelect } from '@sspart/ui/inputs';
 
 interface Props {
     project: IProject;
@@ -70,24 +70,23 @@ export function DefaultWorkflowCard({ project }: Props) {
                     onRetry={() => void refetch()}
                 />
             ) : (
-                <TextField
-                    select
-                    label="Default workflow"
-                    value={value}
-                    onChange={(e) => void change(e.target.value)}
-                    disabled={update.isPending || isLoading}
-                    error={error !== null}
-                    helperText={error}
-                    slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
-                    sx={{ minWidth: 280 }}
-                >
-                    <MenuItem value="">None — Tasks wait until you pick one</MenuItem>
-                    {options.map((w) => (
-                        <MenuItem key={w.id} value={w.id}>
-                            {w.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
+                <Box sx={{ minWidth: 280 }}>
+                    <SspartSelect
+                        label="Default workflow"
+                        value={value}
+                        disabled={update.isPending || isLoading}
+                        error={error}
+                        onChange={(v) => void change(v)}
+                        options={[{
+                            value: "",
+                            label: 'None — Tasks wait until you pick one'
+                        }, ...options.map((w) => (
+                            ({
+                                value: w.id,
+                                label: w.name
+                            })
+                        ))]} />
+                </Box>
             )}
         </Box>
     );

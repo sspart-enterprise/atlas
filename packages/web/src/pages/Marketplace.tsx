@@ -3,8 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
-import { SspartChipGroup } from '@sspart/ui/inputs';
+import { SspartChipGroup, SspartTextField } from '@sspart/ui/inputs';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import { api } from '../api/api.js';
@@ -20,7 +19,6 @@ import { useTabParam } from '../hooks/useTabParam.js';
 import { usePublishedWorkflows, useWorkflowTemplates } from '../hooks/useWorkflows.js';
 import { MarketplaceWorkflows } from './marketplace/MarketplaceWorkflows.js';
 import { PageHeader } from '../components/PageHeader.js';
-import { SspartIcon } from '@sspart/ui/icon';
 import { SspartSkeleton } from '@sspart/ui/loading';
 
 const TABS = ['agents', 'workflows'] as const;
@@ -189,28 +187,14 @@ export function Marketplace() {
                             flexWrap: 'wrap',
                         }}
                     >
-                        <TextField
-                            slotProps={{
-                                htmlInput: { 'aria-label': 'Search marketplace' },
-
-                                input: {
-                                    startAdornment: (
-                                        <SspartIcon
-                                            name='search'
-                                            size={18}
-                                            style={{
-                                                marginRight: 4,
-                                                color: COLOR.text.secondary
-                                            }} />
-                                    ),
-                                },
-                            }}
-                            size="small"
-                            placeholder="Search marketplace"
-                            value={query}
-                            onChange={(e) => setQuery(e.target.value)}
-                            sx={{ minWidth: 280, flex: '0 0 auto' }}
-                        />
+                        <Box sx={{ minWidth: 280, flex: '0 0 auto' }}>
+                            <SspartTextField
+                                placeholder="Search marketplace"
+                                value={query}
+                                onChange={setQuery}
+                                aria-label='Search marketplace'
+                                startIcon='search' />
+                        </Box>
                         <SspartChipGroup
                             label="Category"
                             value={[category]}

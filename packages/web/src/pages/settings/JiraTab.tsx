@@ -3,9 +3,6 @@ import { Link as RouterLink } from 'react-router-dom';
 import Link from '@mui/material/Link';
 import Box from '@mui/material/Box';
 import DialogContentText from '@mui/material/DialogContentText';
-import InputAdornment from '@mui/material/InputAdornment';
-import Switch from '@mui/material/Switch';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IJiraConfig } from '@atlas/shared';
 import type { JiraConfigUpdate } from '../../api/api.js';
@@ -29,6 +26,8 @@ import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
 
 export function JiraTab() {
     const { data: cfg } = useJiraConfig();
@@ -176,32 +175,24 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                     subtitle="Your Atlassian site, your account and your API token from id.atlassian.com → Security → API tokens. The sources you add sync as you, so issues are read and progress is posted with your Jira account. The token is stored encrypted; the eye reveals it on demand and every reveal is logged."
                 >
                     <FormRow label="Site URL">
-                        <TextField
-                            slotProps={{ htmlInput: { 'aria-label': 'Site URL' } }}
-                            fullWidth
-                            size="small"
+                        <SspartTextField
                             value={siteUrl}
                             placeholder="https://your-site.atlassian.net"
-                            onChange={(e) => setSiteUrl(e.target.value)}
+                            onChange={setSiteUrl}
                             onBlur={() => commitText('site_url', siteUrl)}
-                        />
+                            aria-label='Site URL' />
                     </FormRow>
                     <FormRow label="Email">
-                        <TextField
-                            slotProps={{ htmlInput: { 'aria-label': 'Email' } }}
-                            fullWidth
-                            size="small"
+                        <SspartTextField
                             type="email"
                             value={email}
                             placeholder="you@example.com"
-                            onChange={(e) => setEmail(e.target.value)}
+                            onChange={setEmail}
                             onBlur={() => commitText('email', email)}
-                        />
+                            aria-label='Email' />
                     </FormRow>
                     <FormRow label="API token">
-                        <TextField
-                            fullWidth
-                            size="small"
+                        <SspartTextField
                             type={revealed !== null ? 'text' : 'password'}
                             autoComplete="off"
                             value={revealed ?? token}
@@ -210,36 +201,25 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                                     ? 'Stored. Type to replace.'
                                     : 'Paste your Jira API token'
                             }
-                            onChange={(e) => {
+                            onChange={(v) => {
                                 setRevealed(null);
-                                setToken(e.target.value);
+                                setToken(v);
                             }}
                             onBlur={commitToken}
-                            slotProps={{
-                                htmlInput: {
-                                    'aria-label': 'Jira API token',
-                                    readOnly: revealed !== null,
-                                },
-                                input: {
-                                    endAdornment: (
-                                        <InputAdornment position="end">
-                                            <SspartIconButton
-                                                        icon={revealed !== null ? 'eyeoff' : 'eye'}
-                                                        label={
-                                                            revealed !== null
-                                                                ? 'Hide Jira token'
-                                                                : 'Reveal Jira token'
-                                                        }
-                                                        size="small"
-                                                        disabled={
-                                                            reveal.isPending || !cfg.api_token_set
-                                                        }
-                                                        onClick={toggleReveal} />
-                                        </InputAdornment>
-                                    ),
-                                },
-                            }}
-                        />
+                            aria-label='Jira API token'
+                            readOnly={revealed !== null}
+                            suffix={<SspartIconButton
+                                        icon={revealed !== null ? 'eyeoff' : 'eye'}
+                                        label={
+                                            revealed !== null
+                                                ? 'Hide Jira token'
+                                                : 'Reveal Jira token'
+                                        }
+                                        size="small"
+                                        disabled={
+                                            reveal.isPending || !cfg.api_token_set
+                                        }
+                                        onClick={toggleReveal} />} />
                     </FormRow>
                     <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, pt: 0.5 }}>
                         {(cfg.api_token_set || cfg.site_url || cfg.email) && (
@@ -268,31 +248,29 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                 title="Import"
                 subtitle="Every poll runs the JQL of each source you own and turns each new issue into a Task, with its description, comments and fields. Progress and the final PRs are posted back as Jira comments from your account; a Task reaching Done moves its issue to Done. Sources live on each project — open a project and its Jira tab to add a query, the workflow that works it, and the repos it touches."
                 rightAdornment={
-                    <Switch
+                    <SspartSwitch
+                        size='small'
+                        label='Jira sync enabled'
+                        hideLabel
                         checked={cfg.enabled}
-                        onChange={(e) =>
+                        onChange={(on) =>
                             save(
-                                { enabled: e.target.checked },
-                                e.target.checked ? 'Jira sync on' : 'Jira sync off'
-                            )
-                        }
-                        slotProps={{ input: { 'aria-label': 'Jira sync enabled' } }}
-                    />
+                                { enabled: on },
+                                on ? 'Jira sync on' : 'Jira sync off'
+                            )} />
                 }
             >
                 <FormRow label="Poll every">
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                        <TextField
-                            size="small"
-                            type="number"
-                            value={interval}
-                            onChange={(e) => setIntervalMinutes(e.target.value)}
-                            onBlur={commitInterval}
-                            slotProps={{
-                                htmlInput: { min: 5, 'aria-label': 'Poll interval in minutes' },
-                            }}
-                            sx={{ width: 120 }}
-                        />
+                        <Box sx={{ width: 120 }}>
+                            <SspartTextField
+                                type="number"
+                                value={interval}
+                                onChange={setIntervalMinutes}
+                                onBlur={commitInterval}
+                                min={5}
+                                aria-label='Poll interval in minutes' />
+                        </Box>
                         <Typography
                             component="span"
                             sx={{ fontSize: 13, color: COLOR.text.secondary }}
@@ -302,16 +280,13 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
                     </Box>
                 </FormRow>
                 <FormRow label="Extra fields">
-                    <TextField
-                        slotProps={{ htmlInput: { 'aria-label': 'Extra fields' } }}
-                        fullWidth
-                        size="small"
+                    <SspartTextField
                         value={extra}
                         placeholder="Acceptance Criteria, customfield_10016"
-                        helperText="Comma-separated Jira field names or ids to copy into the Task."
-                        onChange={(e) => setExtra(e.target.value)}
+                        hint="Comma-separated Jira field names or ids to copy into the Task."
+                        onChange={setExtra}
                         onBlur={commitExtra}
-                    />
+                        aria-label='Extra fields' />
                 </FormRow>
                 <Box
                     sx={{ display: 'flex', alignItems: 'center', gap: 1, pt: 0.5, flexWrap: 'wrap' }}

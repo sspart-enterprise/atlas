@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useClearTeamsApp, useSaveTeamsApp, useTeamsApp } from '../../hooks/useChat.js';
 import { useToast } from '../../hooks/useToast.js';
 import { SettingsSection } from '../settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 // ADR 0055 — the org's Azure Bot: people chat with the assistant in Teams.
 // Teams posts to Atlas, so Atlas must be reachable at a public HTTPS URL.
@@ -53,37 +54,33 @@ export function TeamsAppSection() {
                     );
                 }}
             >
-                <TextField
+                <SspartTextField
                     label="Messaging endpoint"
                     value={data?.messaging_endpoint ?? ''}
-                    helperText="Paste this into the Azure Bot's Configuration → Messaging endpoint."
-                    slotProps={{ htmlInput: { readOnly: true } }}
-                />
+                    hint={"Paste this into the Azure Bot's Configuration → Messaging endpoint."}
+                    readOnly />
                 {!https && (
                     <SspartAlert tone="warning">Teams can only reach Atlas over public HTTPS. Set ATLAS_PUBLIC_URL to the
                                                 address people use.
                                             </SspartAlert>
                 )}
-                <TextField
+                <SspartTextField
                     label="Microsoft App ID"
                     value={appId}
-                    onChange={(e) => setAppId(e.target.value)}
-                    slotProps={{ htmlInput: { placeholder: data?.app_id ?? '' } }}
-                />
-                <TextField
+                    onChange={setAppId}
+                    placeholder={data?.app_id ?? ''} />
+                <SspartTextField
                     label="Client secret"
                     type="password"
                     autoComplete="off"
                     value={secret}
-                    onChange={(e) => setSecret(e.target.value)}
-                    helperText="From the bot's app registration → Certificates & secrets. Stored encrypted; never shown again."
-                />
-                <TextField
+                    hint={"From the bot's app registration → Certificates & secrets. Stored encrypted; never shown again."}
+                    onChange={setSecret} />
+                <SspartTextField
                     label="Tenant ID"
                     value={tenant}
-                    onChange={(e) => setTenant(e.target.value)}
-                    slotProps={{ htmlInput: { placeholder: data?.tenant_id ?? '' } }}
-                />
+                    onChange={setTenant}
+                    placeholder={data?.tenant_id ?? ''} />
                 {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
                 <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                     <SspartButton type="submit" disabled={!valid || save.isPending}>

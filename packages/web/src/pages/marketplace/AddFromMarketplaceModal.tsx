@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
 import type { IMarketplaceAgentSummary } from '@atlas/shared';
@@ -9,6 +8,8 @@ import { useMarketplaceAgentFull } from '../../hooks/useMarketplace.js';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 interface Props {
     open: boolean;
@@ -82,15 +83,12 @@ export function AddFromMarketplaceModal({
                         }}
                     >
                         <code>{slugTaken!.conflictingId}</code>{' '}is already in use locally (likely a previously-installed or detached copy). Pick a different slug for this fresh copy — the existing local agent stays untouched.</Typography>
-                    <TextField
-                        fullWidth
-                        size="small"
+                    <SspartTextField
                         label="New slug"
                         value={slug}
-                        onChange={(e) => setSlug(e.target.value)}
                         autoFocus
-                        helperText="Kebab-case, unique across your local agents."
-                    />
+                        hint="Kebab-case, unique across your local agents."
+                        onChange={setSlug} />
                 </Box>
             ) : (
                 <Box

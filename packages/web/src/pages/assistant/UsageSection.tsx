@@ -1,12 +1,10 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import MenuItem from '@mui/material/MenuItem';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import {
     Bar,
@@ -23,6 +21,8 @@ import { useAssistantUsage } from '../../hooks/useChat.js';
 import { formatCostUsd } from '../../utils/formatCost.js';
 import { AXIS_TICK, CHART_COLORS, LEGEND_PROPS, TOOLTIP_STYLE } from '../analytics/_chrome.js';
 import { SettingsSection } from '../settings/SettingsSection.js';
+
+import { SspartSelect } from '@sspart/ui/inputs';
 
 // ADR 0052 — what the assistant costs: tokens per day, and per person with
 // dollars for Claude models (other providers show tokens only).
@@ -71,17 +71,20 @@ export function UsageSection({ dailyLimit }: { dailyLimit: number | null }) {
             title="Usage"
             subtitle="Tokens the assistant used, as the provider reported them. Dollar figures are list prices for Claude models."
             rightAdornment={
-                <TextField
-                    select
-                    size="small"
+                <SspartSelect
                     label="Period"
                     value={days}
-                    onChange={(e) => setDays(Number(e.target.value))}
-                >
-                    <MenuItem value={7}>7 days</MenuItem>
-                    <MenuItem value={30}>30 days</MenuItem>
-                    <MenuItem value={90}>90 days</MenuItem>
-                </TextField>
+                    onChange={(v) => setDays(Number(v))}
+                    options={[{
+                        value: 7,
+                        label: '7 days'
+                    }, {
+                        value: 30,
+                        label: '30 days'
+                    }, {
+                        value: 90,
+                        label: '90 days'
+                    }]} />
             }
         >
             {data.length === 0 ? (

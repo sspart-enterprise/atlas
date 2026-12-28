@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import MenuItem from '@mui/material/MenuItem';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useToast } from '../hooks/useToast.js';
 import { COLOR } from '../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
 
 const MONO = '"JetBrains Mono", monospace';
 
@@ -68,21 +68,14 @@ export function MyTrackerQueryForm({ testId, saved, placeholder, helperText, pre
             <Typography sx={{ fontSize: 12, fontWeight: 600, color: COLOR.text.primary, mb: 0.5 }}>My query</Typography>
             {editor?.(query, setQuery)}
             {!editor && (
-                <TextField
+                <SspartTextField
                     value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    size="small"
-                    fullWidth
                     multiline
                     placeholder={placeholder}
-                    slotProps={{
-                        htmlInput: {
-                            'aria-label': 'My query',
-                            style: { fontFamily: MONO, fontSize: 13 },
-                        },
-                    }}
-                    helperText={helperText}
-                />
+                    hint={helperText}
+                    onChange={setQuery}
+                    aria-label='My query'
+                    mono />
             )}
             {presets?.map((p) => (
                 <Box
@@ -95,25 +88,22 @@ export function MyTrackerQueryForm({ testId, saved, placeholder, helperText, pre
                     </SspartButton>
                 </Box>
             ))}
-            <TextField
-                select
-                label="My workflow"
-                value={workflowId}
-                onChange={(e) => setWorkflowId(e.target.value)}
-                size="small"
-                fullWidth
-                sx={{ mt: 0.75 }}
-                // Shows "Team workflow (…)" for the empty value instead of a blank box.
-                slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
-                helperText="The workflow that works what your query finds."
-            >
-                <MenuItem value="">Team workflow ({teamWorkflow ?? 'none: Tasks stay drafts'})</MenuItem>
-                {options.map((w) => (
-                    <MenuItem key={w.id} value={w.id}>
-                        {w.name}
-                    </MenuItem>
-                ))}
-            </TextField>
+            <Box sx={{ mt: 0.75 }}>
+                <SspartSelect
+                    label="My workflow"
+                    value={workflowId}
+                    hint="The workflow that works what your query finds."
+                    onChange={setWorkflowId}
+                    options={[{
+                        value: "",
+                        label: `Team workflow (${teamWorkflow ?? 'none: Tasks stay drafts'})`
+                    }, ...options.map((w) => (
+                        ({
+                            value: w.id,
+                            label: w.name
+                        })
+                    ))]} />
+            </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.75, flexWrap: 'wrap' }}>
                 <SspartButton
                     size="small"

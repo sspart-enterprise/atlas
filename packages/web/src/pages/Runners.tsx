@@ -8,7 +8,6 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
 import type { IRunner } from '@atlas/shared';
@@ -28,6 +27,8 @@ import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 const CLIS = ['claude', 'copilot', 'codex', 'gemini', 'opencode', 'gh', 'glab', 'git'] as const;
 
@@ -61,24 +62,22 @@ function EditRunnerDialog({ r, onClose }: { r: IRunner; onClose: () => void }) {
             </>}>
             <Stack spacing={1} sx={{ pt: 0.5 }}>
                 {update.error && <SspartAlert tone="error">{update.error.message}</SspartAlert>}
-                <TextField
+                <SspartTextField
                     label="Labels"
-                    size="small"
                     value={labelsText}
-                    onChange={(e) => setLabelsText(e.target.value)}
-                    error={labelsBad}
-                    helperText={labelsBad ? RUNNER_LABELS_RULE : RUNNER_LABELS_HELP}
-                />
-                <TextField
+                    error={labelsBad ? RUNNER_LABELS_RULE : null}
+                    hint={RUNNER_LABELS_HELP}
+                    onChange={setLabelsText} />
+                <SspartTextField
                     label="Tasks at once"
                     type="number"
-                    size="small"
                     value={slots}
-                    onChange={(e) => setSlots(e.target.value)}
-                    error={slotsBad}
-                    helperText={slotsBad ? 'A whole number from 1 to 32' : 'Queued Tasks this runner works on at the same time'}
-                    slotProps={{ htmlInput: { min: 1, max: 32, step: 1 } }}
-                />
+                    error={slotsBad ? 'A whole number from 1 to 32' : null}
+                    hint='Queued Tasks this runner works on at the same time'
+                    onChange={setSlots}
+                    min={1}
+                    max={32}
+                    step={1} />
             </Stack>
         </SspartDialog>
     );

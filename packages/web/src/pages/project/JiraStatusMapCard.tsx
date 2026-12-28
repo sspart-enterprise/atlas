@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IJiraStatusMap, IProject, IssueStatus } from '@atlas/shared';
 import { useUpdateProject } from '../../hooks/useProjects.js';
@@ -8,6 +7,8 @@ import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 const ROWS: { status: IssueStatus; label: string; hint: string; example: string }[] = [
     {
@@ -171,18 +172,12 @@ export function JiraStatusMapCard({ project }: { project: IProject }) {
                                 {r.hint}
                             </Typography>
                         </Box>
-                        <TextField
-                            size="small"
-                            fullWidth
+                        <SspartTextField
                             value={values[r.status]}
                             placeholder={r.example}
-                            onChange={(e) => setValues({ ...values, [r.status]: e.target.value })}
-                            error={touched && Boolean(problems[r.status])}
-                            helperText={touched ? problems[r.status] : undefined}
-                            slotProps={{
-                                htmlInput: { 'aria-label': `Jira statuses for ${r.label}` },
-                            }}
-                        />
+                            error={touched ? problems[r.status] : null}
+                            onChange={(v) => setValues({ ...values, [r.status]: v })}
+                            aria-label={`Jira statuses for ${r.label}`} />
                     </Box>
                 ))}
             </Box>

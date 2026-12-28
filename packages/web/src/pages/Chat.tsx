@@ -6,7 +6,6 @@ import List from '@mui/material/List';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { IChatApproval, IChatAttachment, IChatMessage } from '@atlas/shared';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
@@ -35,6 +34,8 @@ import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner, SspartTooltip } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 // Atlas Assistant (ADR 0050): talk to an AI that acts in Atlas with your
 // rights. The Telegram thread is the same conversation people have with their
@@ -359,13 +360,11 @@ function Thread({ id }: { id: string }) {
                         onClick={() => picker.current?.click()}
                         disabled={waiting} />
                 </SspartTooltip>
-                <TextField
-                    fullWidth
+                <SspartTextField
                     multiline
                     maxRows={8}
                     placeholder="Message the Atlas Assistant"
                     value={text}
-                    onChange={(e) => setText(e.target.value)}
                     onPaste={(e) => {
                         const pasted = Array.from(e.clipboardData.files);
                         if (pasted.length) {
@@ -379,8 +378,8 @@ function Thread({ id }: { id: string }) {
                             submit();
                         }
                     }}
-                    slotProps={{ htmlInput: { 'aria-label': 'Message' } }}
-                />
+                    onChange={setText}
+                    aria-label='Message' />
                 <SspartIconButton
                     icon='send'
                     label="Send"

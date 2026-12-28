@@ -4,7 +4,6 @@ import FormControl from '@mui/material/FormControl';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import FormLabel from '@mui/material/FormLabel';
 import Link from '@mui/material/Link';
-import MenuItem from '@mui/material/MenuItem';
 import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
 import Stack from '@mui/material/Stack';
@@ -44,6 +43,8 @@ import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartBadge } from '@sspart/ui/data';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
 
 const MAX_SINKS = 10;
 const mono = { fontFamily: font.mono, fontSize: 12 };
@@ -142,33 +143,29 @@ function SinkDialog({
                 </SspartButton>
             </>}>
             <Stack spacing={1} sx={{ pt: 0.5 }}>
-                <TextField
-                    label="Name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    required
-                />
-                <TextField
-                    select
+                <SspartTextField label="Name" value={name} required onChange={setName} />
+                <SspartSelect
                     label="Kind"
                     value={kind}
                     disabled={sink !== null}
-                    onChange={(e) => setKind(e.target.value as LogSinkKind)}
-                >
-                    <MenuItem value="webhook">Webhook</MenuItem>
-                    <MenuItem value="syslog">Syslog</MenuItem>
-                </TextField>
+                    onChange={(v) => setKind(v as LogSinkKind)}
+                    options={[{
+                        value: "webhook",
+                        label: 'Webhook'
+                    }, {
+                        value: "syslog",
+                        label: 'Syslog'
+                    }]} />
                 {kind === 'webhook' ? (
                     <>
-                        <TextField
+                        <SspartTextField
                             label="URL"
                             type="url"
                             value={url}
-                            onChange={(e) => setUrl(e.target.value)}
                             required
                             placeholder="https://siem.example.com/hook"
-                            helperText="https only, with no username or password in it"
-                        />
+                            hint="https only, with no username or password in it"
+                            onChange={setUrl} />
                         <TextField
                             label="Signing secret"
                             type="password"
@@ -196,35 +193,33 @@ function SinkDialog({
                     </>
                 ) : (
                     <Stack direction="row" spacing={1}>
-                        <TextField
+                        <SspartTextField
                             label="Host"
                             value={host}
-                            onChange={(e) => setHost(e.target.value)}
                             required
-                            fullWidth
-                            helperText="A DNS name or an IP address"
-                        />
-                        <TextField
-                            label="Port"
-                            type="number"
-                            value={port}
-                            onChange={(e) => setPort(e.target.value)}
-                            required
-                            sx={{ width: 140 }}
-                            slotProps={{ htmlInput: { min: 1, max: 65535 } }}
-                        />
+                            hint="A DNS name or an IP address"
+                            onChange={setHost} />
+                        <Box sx={{ width: 140 }}>
+                            <SspartTextField
+                                label="Port"
+                                type="number"
+                                value={port}
+                                required
+                                onChange={setPort}
+                                min={1}
+                                max={65535} />
+                        </Box>
                     </Stack>
                 )}
-                <TextField
+                <SspartTextField
                     label="CA certificate (PEM, optional)"
                     value={ca}
-                    onChange={(e) => setCa(e.target.value)}
                     multiline
                     minRows={4}
                     maxRows={10}
-                    helperText="Only certificates signed by this CA are trusted"
-                    slotProps={{ htmlInput: { style: { ...mono } } }}
-                />
+                    hint="Only certificates signed by this CA are trusted"
+                    onChange={setCa}
+                    mono />
                 <FormControl>
                     <FormLabel id="sink-from-label">Start from</FormLabel>
                     <RadioGroup
@@ -240,14 +235,12 @@ function SinkDialog({
                         />
                     </RadioGroup>
                     {from === 'date' && (
-                        <TextField
+                        <SspartTextField
                             type="datetime-local"
                             label="Events from"
                             value={when}
-                            onChange={(e) => setWhen(e.target.value)}
                             required
-                            slotProps={{ inputLabel: { shrink: true } }}
-                        />
+                            onChange={setWhen} />
                     )}
                     {sink && !sink.enabled && (
                         <Typography

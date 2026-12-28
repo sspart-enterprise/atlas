@@ -1,8 +1,6 @@
 import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
-import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { AssistantProvider, IAssistantSettings } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
@@ -21,6 +19,8 @@ import { lazyNamed } from '../utils/lazyNamed.js';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
 
 // Lazy: the usage chart pulls in recharts, which the settings form does not need.
 const UsageSection = lazyNamed(() => import('./assistant/UsageSection.js'), 'UsageSection');
@@ -88,62 +88,54 @@ function AssistantForm({ saved }: { saved: IAssistantSettings }) {
                 );
             }}
         >
-            <TextField
-                select
+            <SspartSelect
                 label="Provider"
                 value={provider}
-                onChange={(e) => {
-                    const next = e.target.value as AssistantProvider;
+                onChange={(v) => {
+                    const next = v as AssistantProvider;
                     setProvider(next);
                     if (model === DEFAULT_MODEL[provider]) setModel(DEFAULT_MODEL[next]);
                 }}
-            >
-                <MenuItem value="anthropic">Anthropic (Claude)</MenuItem>
-                <MenuItem value="openai">OpenAI</MenuItem>
-                <MenuItem value="ollama">Ollama (local or cloud models, no key)</MenuItem>
-            </TextField>
-            <TextField
+                options={[{
+                    value: "anthropic",
+                    label: 'Anthropic (Claude)'
+                }, {
+                    value: "openai",
+                    label: 'OpenAI'
+                }, {
+                    value: "ollama",
+                    label: 'Ollama (local or cloud models, no key)'
+                }]} />
+            <SspartTextField
                 label="Model"
                 required
                 value={model}
-                onChange={(e) => setModel(e.target.value)}
-                helperText={
-                    keyless
-                        ? 'An Ollama model with tool support, e.g. gpt-oss:20b-cloud or qwen2.5:7b. Cloud models need `ollama signin` on the server.'
-                        : 'The model id the provider expects.'
-                }
-            />
+                hint={keyless
+                    ? 'An Ollama model with tool support, e.g. gpt-oss:20b-cloud or qwen2.5:7b. Cloud models need `ollama signin` on the server.'
+                    : 'The model id the provider expects.'}
+                onChange={setModel} />
             {!keyless && (
-                <TextField
+                <SspartTextField
                     label="API key"
                     type="password"
                     autoComplete="new-password"
                     required={needsKey}
                     value={apiKey}
-                    onChange={(e) => setApiKey(e.target.value)}
-                    helperText={
-                        providerChanged && saved.configured
-                            ? 'A new provider needs its own key.'
-                            : 'Stored encrypted. It is never shown again.'
-                    }
-                    slotProps={{
-                        htmlInput: {
-                            placeholder:
-                                saved.configured && !providerChanged
-                                    ? 'Stored. Type to replace.'
-                                    : '',
-                        },
-                    }}
-                />
+                    hint={providerChanged && saved.configured
+                        ? 'A new provider needs its own key.'
+                        : 'Stored encrypted. It is never shown again.'}
+                    onChange={setApiKey}
+                    placeholder={saved.configured && !providerChanged
+                        ? 'Stored. Type to replace.'
+                        : ''} />
             )}
-            <TextField
+            <SspartTextField
                 label="Daily tokens per person"
                 type="number"
                 value={limit}
-                onChange={(e) => setLimit(e.target.value)}
-                error={!limitOk}
-                helperText="The most one person may use in 24 hours, input and output together. Leave blank for no cap."
-            />
+                error={!limitOk ? "The most one person may use in 24 hours, input and output together. Leave blank for no cap." : null}
+                hint="The most one person may use in 24 hours, input and output together. Leave blank for no cap."
+                onChange={setLimit} />
             {save.error && <SspartAlert tone="error">{save.error.message}</SspartAlert>}
             {test.data && (
                 <SspartAlert tone={test.data.ok ? 'success' : 'error'}>{test.data.message}</SspartAlert>

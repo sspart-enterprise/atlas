@@ -1,12 +1,13 @@
 import { useState, useEffect, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
 import { COLOR } from '../theme/colors.js';
 import { MarkdownPreview } from './MarkdownPreview.js';
 import { keyActivate } from '../utils/keyActivate.js';
 
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 interface Props {
     title: string;
@@ -102,26 +103,14 @@ export function EditableMarkdownCard({
 
             {editing ? (
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                    <TextField
+                    <SspartTextField
                         multiline
                         minRows={minRows}
                         autoFocus
-                        fullWidth
                         value={draft}
-                        onChange={(e) => setDraft(e.target.value)}
                         placeholder={placeholder ?? ''}
-                        slotProps={{
-                            htmlInput: { 'aria-label': title },
-                            input: {
-                                sx: {
-                                    fontSize: 14,
-                                    lineHeight: 1.7,
-                                    color: COLOR.text.secondary,
-                                    fontFamily: '"Inter", system-ui, sans-serif',
-                                },
-                            },
-                        }}
-                    />
+                        onChange={setDraft}
+                        aria-label={title} />
                     <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 0.75 }}>
                         <SspartButton
                             tone='neutral'

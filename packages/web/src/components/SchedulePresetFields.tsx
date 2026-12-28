@@ -1,12 +1,10 @@
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
 import type { SchedulePreset } from '@atlas/shared';
 import { COLOR } from '../theme/colors.js';
 
-const MONO = '"JetBrains Mono", monospace';
+import { SspartSelect, SspartTextField } from '@sspart/ui/inputs';
 
 const PRESETS: Array<{ value: SchedulePreset; label: string; sub: string }> = [
     { value: 'hourly', label: 'Every hour', sub: 'on the hour' },
@@ -125,36 +123,29 @@ export function SchedulePresetFields({ value, onChange, columns = 3 }: Props) {
             </Box>
 
             {value.preset === 'weekly' && (
-                <TextField
-                    label="Weekday"
-                    select
-                    value={value.weekday ?? 1}
-                    onChange={(e) => onChange({ weekday: Number(e.target.value) })}
-                    size="small"
-                    fullWidth
-                    sx={{ mb: 1.5 }}
-                >
-                    {WEEKDAYS.map((name, i) => (
-                        <MenuItem key={name} value={i}>
-                            {name}
-                        </MenuItem>
-                    ))}
-                </TextField>
+                <Box sx={{ mb: 1.5 }}>
+                    <SspartSelect
+                        label="Weekday"
+                        value={value.weekday ?? 1}
+                        onChange={(v) => onChange({ weekday: Number(v) })}
+                        options={WEEKDAYS.map((name, i) => (
+                            ({
+                                value: i,
+                                label: name
+                            })
+                        ))} />
+                </Box>
             )}
 
             {value.preset === 'custom' && (
-                <TextField
-                    label="Cron expression"
-                    helperText="5-field standard cron (min hour dom month dow)"
-                    value={value.cronExpression}
-                    onChange={(e) => onChange({ cronExpression: e.target.value })}
-                    fullWidth
-                    size="small"
-                    sx={{ mb: 1.5 }}
-                    slotProps={{
-                        htmlInput: { style: { fontFamily: MONO, fontSize: 13 } },
-                    }}
-                />
+                <Box sx={{ mb: 1.5 }}>
+                    <SspartTextField
+                        label="Cron expression"
+                        value={value.cronExpression}
+                        hint="5-field standard cron (min hour dom month dow)"
+                        onChange={(v) => onChange({ cronExpression: v })}
+                        mono />
+                </Box>
             )}
         </>
     );

@@ -2,8 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
-import InputAdornment from '@mui/material/InputAdornment';
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
 import FormControl from '@mui/material/FormControl';
@@ -25,6 +23,8 @@ import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 export type CredentialModalMode = { kind: 'add' } | { kind: 'edit'; credential: ICredential };
 
@@ -398,7 +398,6 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                 {view === 'saved' && 'Encrypted and ready to use in any project.'}
             </>}>
 
-
             {view === 'kind' && (
                 <>
                     <Typography sx={SECTION_LABEL_SX}>Credential type</Typography>
@@ -503,8 +502,6 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                 </>
             )}
 
-
-
             {view === 'form' && (
                 <>
                     <Box
@@ -547,79 +544,59 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                 </MenuItem>
                             </Select>
                         </FormControl>
-                        <TextField
-                            fullWidth
-                            size="small"
+                        <SspartTextField
                             required
                             label="Label"
                             value={label}
-                            onChange={(e) => setLabel(e.target.value)}
                             placeholder="acme-bot"
-                            helperText="Your choice — used in the project picker."
-                        />
+                            hint="Your choice — used in the project picker."
+                            onChange={setLabel} />
                     </Box>
 
                     {chosenKind === 'pat' && host === 'generic' && mode.kind === 'add' && (
-                        <TextField
-                            fullWidth
-                            size="small"
-                            required
-                            label="Username"
-                            value={username}
-                            onChange={(e) => setUsername(e.target.value)}
-                            helperText="Your account on the git host. Leave it as x-access-token for a token that ignores the username."
-                            sx={{ mb: 1.5 }}
-                        />
+                        <Box sx={{ mb: 1.5 }}>
+                            <SspartTextField
+                                required
+                                label="Username"
+                                value={username}
+                                hint="Your account on the git host. Leave it as x-access-token for a token that ignores the username."
+                                onChange={setUsername} />
+                        </Box>
                     )}
 
                     {chosenKind === 'pat' && (
-                        <TextField
-                            fullWidth
-                            size="small"
-                            required={mode.kind !== 'edit'}
-                            label={TOKEN_LABEL[host] ?? 'Token'}
-                            type={showToken ? 'text' : 'password'}
-                            value={revealedToken ?? token}
-                            onChange={(e) => {
-                                setToken(e.target.value);
-                                setRevealedToken(null);
-                            }}
-                            placeholder={
-                                mode.kind === 'edit'
-                                    ? '••••••••••••••••'
-                                    : TOKEN_COPY[host].placeholder
-                            }
-                            helperText={
-                                mode.kind === 'edit'
+                        <Box sx={{ mb: 1.5 }}>
+                            <SspartTextField
+                                required={mode.kind !== 'edit'}
+                                label={TOKEN_LABEL[host] ?? 'Token'}
+                                type={showToken ? 'text' : 'password'}
+                                value={revealedToken ?? token}
+                                placeholder={
+                                    mode.kind === 'edit'
+                                        ? '••••••••••••••••'
+                                        : TOKEN_COPY[host].placeholder
+                                }
+                                hint={mode.kind === 'edit'
                                     ? 'Leave blank to keep existing token.'
                                     : host === 'bitbucket_dc' && settings?.bitbucket_dc_host
                                       ? `An HTTP access token from ${settings.bitbucket_dc_host} (personal, project or repository) with Repository write permission.`
-                                      : TOKEN_COPY[host].helper
-                            }
-                            sx={{ mb: 1.5 }}
-                            slotProps={{
-                                input: {
-                                    // Read-only while showing a freshly-revealed
-                                    // stored token, so a stray keystroke can't
-                                    // turn a reveal into a silent rotation.
-                                    readOnly: revealedToken !== null,
-                                    endAdornment: (
-                                        <InputAdornment position="end">
-                                            <SspartIconButton
-                                                icon={showToken ? 'eyeoff' : 'eye'}
-                                                label={
-                                                    showToken ? 'Hide token' : 'Reveal token'
-                                                }
-                                                size="small"
-                                                disabled={revealToken.isPending}
-                                                onClick={() => {
-                                                    void handleToggleReveal();
-                                                }} />
-                                        </InputAdornment>
-                                    ),
-                                },
-                            }}
-                        />
+                                      : TOKEN_COPY[host].helper}
+                                onChange={(v) => {
+                                    setToken(v);
+                                    setRevealedToken(null);
+                                }}
+                                readOnly={revealedToken !== null}
+                                suffix={<SspartIconButton
+                                    icon={showToken ? 'eyeoff' : 'eye'}
+                                    label={
+                                        showToken ? 'Hide token' : 'Reveal token'
+                                    }
+                                    size="small"
+                                    disabled={revealToken.isPending}
+                                    onClick={() => {
+                                        void handleToggleReveal();
+                                    }} />} />
+                        </Box>
                     )}
 
                     {chosenKind === 'app' && (
@@ -705,17 +682,15 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                         ' Atlas keeps the current key unless you choose new files.'}
                                 </Typography>
                             </Box>
-                            <TextField
-                                fullWidth
-                                size="small"
-                                required
-                                label="Installation owner"
-                                value={installOwner}
-                                onChange={(e) => setInstallOwner(e.target.value)}
-                                placeholder="sspartorg"
-                                helperText="GitHub user or org the App is installed on."
-                                sx={{ mb: 1.5 }}
-                            />
+                            <Box sx={{ mb: 1.5 }}>
+                                <SspartTextField
+                                    required
+                                    label="Installation owner"
+                                    value={installOwner}
+                                    placeholder="sspartorg"
+                                    hint="GitHub user or org the App is installed on."
+                                    onChange={setInstallOwner} />
+                            </Box>
                             <Typography sx={{ ...SECTION_LABEL_SX, mt: 1, mb: 0.5 }}>
                                 Human attribution (optional)
                             </Typography>
@@ -733,36 +708,28 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                     mb: 1.5,
                                 }}
                             >
-                                <TextField
-                                    fullWidth
-                                    size="small"
+                                <SspartTextField
                                     label="Your name"
                                     value={humanName}
-                                    onChange={(e) => setHumanName(e.target.value)}
                                     placeholder="sspart"
-                                    helperText="Shows on the Co-Authored-By trailer."
-                                />
-                                <TextField
-                                    fullWidth
-                                    size="small"
+                                    hint="Shows on the Co-Authored-By trailer."
+                                    onChange={setHumanName} />
+                                <SspartTextField
                                     label="Your email"
                                     type="email"
                                     value={humanEmail}
-                                    onChange={(e) => setHumanEmail(e.target.value)}
                                     placeholder="sspart.org@gmail.com"
-                                    helperText="Trailer email — GitHub matches this to your profile."
-                                />
+                                    hint="Trailer email — GitHub matches this to your profile."
+                                    onChange={setHumanEmail} />
                             </Box>
-                            <TextField
-                                fullWidth
-                                size="small"
-                                label="Your GitHub login"
-                                value={humanGhLogin}
-                                onChange={(e) => setHumanGhLogin(e.target.value)}
-                                placeholder="sspartorg"
-                                helperText="Used for --assignee and Requested-By: @<login> in the PR body."
-                                sx={{ mb: 1.5 }}
-                            />
+                            <Box sx={{ mb: 1.5 }}>
+                                <SspartTextField
+                                    label="Your GitHub login"
+                                    value={humanGhLogin}
+                                    placeholder="sspartorg"
+                                    hint="Used for --assignee and Requested-By: @<login> in the PR body."
+                                    onChange={setHumanGhLogin} />
+                            </Box>
                         </>
                     )}
 
@@ -786,39 +753,31 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                                     mb: 1.5,
                                 }}
                             >
-                                <TextField
-                                    fullWidth
-                                    size="small"
+                                <SspartTextField
                                     label="Your name"
                                     value={humanName}
-                                    onChange={(e) => setHumanName(e.target.value)}
                                     placeholder="sspart"
-                                    helperText="Becomes git user.name."
-                                />
-                                <TextField
-                                    fullWidth
-                                    size="small"
+                                    hint="Becomes git user.name."
+                                    onChange={setHumanName} />
+                                <SspartTextField
                                     label="Your email"
                                     type="email"
                                     value={humanEmail}
-                                    onChange={(e) => setHumanEmail(e.target.value)}
                                     placeholder="sspart.org@gmail.com"
-                                    helperText="Becomes git user.email."
-                                />
+                                    hint="Becomes git user.email."
+                                    onChange={setHumanEmail} />
                             </Box>
                         </>
                     )}
 
-                    <TextField
-                        fullWidth
-                        size="small"
-                        label="Repo scope"
-                        value={scope}
-                        onChange={(e) => setScope(e.target.value)}
-                        placeholder="acme/*, mantra-*"
-                        helperText="Comma-separated — used for the project picker."
-                        sx={{ mb: 1.5 }}
-                    />
+                    <Box sx={{ mb: 1.5 }}>
+                        <SspartTextField
+                            label="Repo scope"
+                            value={scope}
+                            placeholder="acme/*, mantra-*"
+                            hint="Comma-separated — used for the project picker."
+                            onChange={setScope} />
+                    </Box>
 
                     <SspartAlert icon='info'>
                         {chosenKind === 'app' ? (
@@ -956,8 +915,6 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                 </>
             )}
 
-
-
             {view === 'saved' && savedCred && (
                 <>
                     <SspartAlert tone='success' icon='check-circle'>
@@ -1045,7 +1002,6 @@ export function CredentialModal({ open, mode, onClose }: Props) {
                     </Box>
                 </>
             )}
-
 
         </SspartDialog>
     );

@@ -3,12 +3,12 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import Switch from '@mui/material/Switch';
 import { COLOR } from '../../theme/colors.js';
 import { font } from '@sspart/core/tokens';
 
 import type { DiffViewMode } from './diffViewPrefs.js';
+
+import { SspartSwitch } from '@sspart/ui/inputs';
 
 interface Props {
     viewMode: DiffViewMode;
@@ -49,21 +49,12 @@ export function DiffToolbar({
                 </Box>
             </Typography>
 
-            <FormControlLabel
-                control={
-                    <Switch
-                        size="small"
-                        checked={wrap}
-                        onChange={(e) => onWrapChange(e.target.checked)}
-                        // `slotProps.input`, not the v6 `inputProps` — MUI v7
-                        // drops the latter, and the control silently loses its
-                        // accessible name.
-                        slotProps={{ input: { 'aria-label': 'Wrap long lines' } }}
-                    />
-                }
-                label={<Typography variant='caption2'>Wrap</Typography>}
-                sx={{ mr: 0 }}
-            />
+            <SspartSwitch
+                size='small'
+                label="Wrap"
+                aria-label="Wrap long lines"
+                checked={wrap}
+                onChange={onWrapChange} />
 
             <ToggleButtonGroup
                 size="small"

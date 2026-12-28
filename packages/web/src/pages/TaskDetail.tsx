@@ -4,7 +4,6 @@ import { useParams, useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import Link from '@mui/material/Link';
 import {
     AddRelatedMenu,
@@ -46,6 +45,8 @@ import { useSetPageTitle } from '../components/shell/index.js';
 import { safeHref } from '../utils/safeHref.js';
 
 import { SspartButton } from '@sspart/ui/button';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 // Opens only from Link to…: kept out of the page's first-visit bundle.
 const LinkPickerDialog = lazyNamed(() => import('../components/LinkPickerDialog.js'), 'LinkPickerDialog');
@@ -123,31 +124,20 @@ function AddSubTaskForm({
             <Typography component="h2" sx={{ ...CARD_TITLE_SX, mb: 0 }}>
                 New sub-task
             </Typography>
-            <TextField
-                size="small"
-                label="Title"
-                required
-                autoFocus
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-            />
-            <TextField
-                size="small"
+            <SspartTextField label="Title" required autoFocus value={title} onChange={setTitle} />
+            <SspartTextField
                 label="Description"
                 multiline
                 minRows={3}
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
-            />
-            <TextField
-                size="small"
+                onChange={setDescription} />
+            <SspartTextField
                 label="Acceptance criteria"
                 multiline
                 minRows={2}
                 placeholder={'- User can…\n- System ensures…'}
                 value={acceptanceCriteria}
-                onChange={(e) => setAcceptanceCriteria(e.target.value)}
-            />
+                onChange={setAcceptanceCriteria} />
             <LabelsFormField labels={labels} onChange={setLabels} suggestions={labelSuggestions} />
             {createSubTask.error && (
                 <Typography sx={{ fontSize: 12, color: COLOR.error.fg }}>

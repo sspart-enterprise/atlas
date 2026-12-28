@@ -1,7 +1,6 @@
 import { Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { GIT_PROVIDER_LABELS, type IProject, type IProjectRepo } from '@atlas/shared';
 import { api } from '../../api/api.js';
@@ -35,6 +34,9 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
+
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 
 const MONO = '"JetBrains Mono", monospace';
@@ -376,14 +378,9 @@ function EditRepoDialog({
                     {update.isPending ? 'Saving…' : 'Save'}
                 </SspartButton>
             </>}>
-            <TextField
-                fullWidth
-                size="small"
-                label="Default branch"
-                value={branch}
-                onChange={(e) => setBranch(e.target.value)}
-                sx={{ mt: 0.5 }}
-            />
+            <Box sx={{ mt: 0.5 }}>
+                <SspartTextField label="Default branch" value={branch} onChange={setBranch} />
+            </Box>
             <Box sx={{ mt: 1 }}>
                 {mismatch && (
                     <Box
@@ -414,36 +411,28 @@ function EditRepoDialog({
                 />
             </Box>
             {repo.provider === 'generic' && (
-                <TextField
-                    fullWidth
-                    size="small"
-                    label="Branch link"
-                    value={template}
-                    onChange={(e) => setTemplate(e.target.value)}
-                    placeholder="https://git.example.com/{owner}/{repo}/src/branch/{branch}"
-                    helperText="Optional. Where a pushed branch opens on your git host. Without it Atlas shows only the branch name."
-                    slotProps={{ htmlInput: { style: { fontFamily: MONO } } }}
-                    sx={{ mt: 1 }}
-                />
+                <Box sx={{ mt: 1 }}>
+                    <SspartTextField
+                        label="Branch link"
+                        value={template}
+                        placeholder="https://git.example.com/{owner}/{repo}/src/branch/{branch}"
+                        hint="Optional. Where a pushed branch opens on your git host. Without it Atlas shows only the branch name."
+                        onChange={setTemplate}
+                        mono />
+                </Box>
             )}
-            <TextField
-                fullWidth
-                size="small"
-                type="number"
-                label="Tasks at once"
-                value={limit}
-                onChange={(e) => setLimit(e.target.value)}
-                error={!limitValid}
-                helperText={
-                    limitValid
-                        ? 'How many Tasks may run in this repo at the same time. Each Task merges the default branch into its branch before its pull request; one that conflicts stops for its owner to resolve.'
-                        : 'Enter a whole number from 1 to 10.'
-                }
-                sx={{ mt: 1 }}
-                slotProps={{
-                    htmlInput: { min: 1, max: 10, step: 1 },
-                }}
-            />
+            <Box sx={{ mt: 1 }}>
+                <SspartTextField
+                    type="number"
+                    label="Tasks at once"
+                    value={limit}
+                    error={limitValid ? null : 'Enter a whole number from 1 to 10.'}
+                    hint="How many Tasks may run in this repo at the same time. Each Task merges the default branch into its branch before its pull request; one that conflicts stops for its owner to resolve."
+                    onChange={setLimit}
+                    min={1}
+                    max={10}
+                    step={1} />
+            </Box>
             <Typography sx={{ fontSize: 12.5, color: COLOR.text.secondary, mt: 1 }}>
                 This repo&apos;s setup scripts live on the Setup tab.
             </Typography>

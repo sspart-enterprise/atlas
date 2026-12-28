@@ -3,7 +3,6 @@ import { Navigate, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Switch from '@mui/material/Switch';
-import TextField from '@mui/material/TextField';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import type { IProjectGuardrail } from '@atlas/shared';
@@ -28,6 +27,8 @@ import { SspartButton, SspartIconButton } from '@sspart/ui/button';
 import { SspartSkeleton } from '@sspart/ui/loading';
 
 import { SspartDialog } from '@sspart/ui/overlays';
+
+import { SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
 
 function RuleCard({
     rule,
@@ -120,11 +121,14 @@ function RuleCard({
                     {enabled ? 'Active' : 'Paused'}
                 </Box>
                 {canEdit && (
-                    <Switch
+                    <SspartSwitch
+                        size='small'
+                        label={`${enabled ? 'Pause' : 'Resume'} ${rule.title}`}
+                        hideLabel
                         checked={enabled}
-                        onChange={(e) =>
+                        onChange={(on) =>
                             toggle.mutate(
-                                { id: rule.id, enabled: e.target.checked ? 1 : 0 },
+                                { id: rule.id, enabled: on ? 1 : 0 },
                                 {
                                     onError: (err) =>
                                         toast.show({
@@ -132,15 +136,7 @@ function RuleCard({
                                             detail: err.message,
                                         }),
                                 }
-                            )
-                        }
-                        size="small"
-                        slotProps={{
-                            input: {
-                                'aria-label': `${enabled ? 'Pause' : 'Resume'} ${rule.title}`,
-                            },
-                        }}
-                    />
+                            )} />
                 )}
                 {canEdit && (
                     <SspartIconButton
@@ -241,20 +237,8 @@ function RuleDialog({
                 </SspartButton>
             </>}>
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                <TextField
-                    label="Title"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    fullWidth
-                />
-                <TextField
-                    label="Rule"
-                    value={body}
-                    onChange={(e) => setBody(e.target.value)}
-                    fullWidth
-                    multiline
-                    minRows={3}
-                />
+                <SspartTextField label="Title" value={title} onChange={setTitle} />
+                <SspartTextField label="Rule" value={body} multiline minRows={3} onChange={setBody} />
             </Box>
         </SspartDialog>
     );

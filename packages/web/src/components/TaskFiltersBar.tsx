@@ -2,16 +2,16 @@ import { useEffect, useRef } from 'react';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
-import InputAdornment from '@mui/material/InputAdornment';
 import { useState } from 'react';
 import { COLOR } from '../theme/colors.js';
 import { FilterPill } from './filterPrimitives.js';
 import type { IProject } from '@atlas/shared';
 
 import { SspartIcon } from '@sspart/ui/icon';
+
+import { SspartTextField } from '@sspart/ui/inputs';
 
 export type TaskFilterKey = 'all' | 'mine' | 'ai';
 
@@ -231,49 +231,33 @@ export function TaskFiltersBar(props: Props) {
                 />
             </Box>
 
-            <TextField
-                label="Search tasks"
-                value={search}
-                onChange={(e) => onSearchChange(e.target.value)}
-                inputRef={searchRef}
+            <Box
                 sx={{
                     width: { xs: '100%', md: 'auto' },
                     minWidth: { xs: 0, md: 240 },
-                }}
-                slotProps={{
-                    input: {
-                        startAdornment: (
-                            <InputAdornment position="start">
-                                <SspartIcon
-                                    name='search'
-                                    size={18}
-                                    style={{
-                                        color: COLOR.text.secondary
-                                    }} />
-                            </InputAdornment>
-                        ),
-                        endAdornment: (
-                            <InputAdornment position="end">
-                                <Box
-                                    component="span"
-                                    sx={{
-                                        fontFamily: '"JetBrains Mono", monospace',
-                                        fontSize: 11,
-                                        color: COLOR.text.secondary,
-                                        border: `1px solid ${COLOR.border.base}`,
-                                        borderRadius: '4px',
-                                        px: 0.375,
-                                        py: 0.125,
-                                        lineHeight: 1.2,
-                                    }}
-                                >
-                                    /
-                                </Box>
-                            </InputAdornment>
-                        ),
-                    },
-                }}
-            />
+                }}>
+                <SspartTextField
+                    label="Search tasks"
+                    value={search}
+                    onChange={onSearchChange}
+                    ref={searchRef}
+                    startIcon='search'
+                    suffix={<Box
+                        component="span"
+                        sx={{
+                            fontFamily: '"JetBrains Mono", monospace',
+                            fontSize: 11,
+                            color: COLOR.text.secondary,
+                            border: `1px solid ${COLOR.border.base}`,
+                            borderRadius: '4px',
+                            px: 0.375,
+                            py: 0.125,
+                            lineHeight: 1.2,
+                        }}
+                    >
+                        /
+                    </Box>} />
+            </Box>
         </Box>
     );
 }

@@ -1,11 +1,8 @@
 import { useEffect, useState } from 'react';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
-import Checkbox from '@mui/material/Checkbox';
 import Chip from '@mui/material/Chip';
-import FormControlLabel from '@mui/material/FormControlLabel';
 import MenuItem from '@mui/material/MenuItem';
-import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
@@ -43,6 +40,9 @@ import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 import { SspartSkeleton } from '@sspart/ui/loading';
 import { SspartBadge } from '@sspart/ui/data';
+
+
+import { SspartCheckbox, SspartSelect, SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
 
 
 const errText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
@@ -353,10 +353,11 @@ function AsanaFilterFields({ sourceId, query, setQuery }: { sourceId: number; qu
     const known = f.section === null || sections.some((s) => s.gid === f.section);
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-            <FormControlLabel
-                control={<Checkbox size="small" checked={f.assignee === 'me'} onChange={(e) => change({ assignee: e.target.checked ? 'me' : null })} />}
+            <SspartCheckbox
+                size='small'
                 label="Assigned to me"
-            />
+                checked={f.assignee === 'me'}
+                onChange={(on) => change({ assignee: on ? 'me' : null })} />
             <Autocomplete
                 multiple
                 freeSolo
@@ -372,24 +373,24 @@ function AsanaFilterFields({ sourceId, query, setQuery }: { sourceId: number; qu
                 }
                 renderInput={(params) => <TextField {...params} label="Tags" helperText="Optional: a task must carry all of these." />}
             />
-            <TextField
-                select
-                size="small"
+            <SspartSelect
                 label="Section"
                 value={f.section ?? ''}
-                onChange={(e) => change({ section: e.target.value || null })}
-                slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
-                helperText={empty ? 'Pick at least one: assigned to me, a tag or a section.' : "ANDed with the source's project, section and tags, and run as you."}
-                error={empty}
-            >
-                <MenuItem value="">Any section</MenuItem>
-                {!known && f.section && <MenuItem value={f.section}>{f.section}</MenuItem>}
-                {sections.map((s) => (
-                    <MenuItem key={s.gid} value={s.gid}>
-                        {s.name}
-                    </MenuItem>
-                ))}
-            </TextField>
+                error={empty ? 'Pick at least one: assigned to me, a tag or a section.' : null}
+                hint={"ANDed with the source's project, section and tags, and run as you."}
+                onChange={(v) => change({ section: v || null })}
+                options={[{
+                    value: "",
+                    label: 'Any section'
+                }, ...(!known && f.section ? [{
+                    value: f.section,
+                    label: f.section
+                }] : []), ...sections.map((s) => (
+                    ({
+                        value: s.gid,
+                        label: s.name
+                    })
+                ))]} />
         </Box>
     );
 }
@@ -438,25 +439,21 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
                     {setToken.isPending ? 'Saving…' : 'Connect'}
                 </SspartButton>
             </>}>
-            <TextField
+            <SspartTextField
                 label="Personal access token"
                 type="password"
                 autoComplete="off"
                 value={token}
-                onChange={(e) => setTokenText(e.target.value)}
-                helperText="An Asana personal access token from My settings → Apps → Developer apps. Comments appear as its owner."
-                fullWidth
                 autoFocus
-            />
+                hint="An Asana personal access token from My settings → Apps → Developer apps. Comments appear as its owner."
+                onChange={setTokenText} />
             {/* ponytail: a gid field, not a picker; a token in several workspaces is rare. List them if it is not. */}
-            <TextField
+            <SspartTextField
                 label="Workspace ID (optional)"
                 autoComplete="off"
                 value={workspace}
-                onChange={(e) => setWorkspace(e.target.value)}
-                helperText="Leave empty to use the token's first workspace."
-                fullWidth
-            />
+                hint={"Leave empty to use the token's first workspace."}
+                onChange={setWorkspace} />
             {error && <SspartAlert tone="error">{error}</SspartAlert>}
         </SspartDialog>
     );
@@ -529,42 +526,36 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
             </>}>
             {!source && (
                 <>
-                    <TextField
-                        select
+                    <SspartSelect
                         label="Asana project"
                         value={effectiveProject}
-                        onChange={(e) => {
-                            setAsanaProject(e.target.value);
+                        disabled={projects.isLoading}
+                        error={projects.error ? errText(projects.error, 'Could not load the projects') : null}
+                        onChange={(v) => {
+                            setAsanaProject(v);
                             setSectionGid('');
                         }}
-                        fullWidth
-                        disabled={projects.isLoading}
-                        error={Boolean(projects.error)}
-                        helperText={projects.error ? errText(projects.error, 'Could not load the projects') : undefined}
-                    >
-                        {(projects.data ?? []).map((p) => (
-                            <MenuItem key={p.gid} value={p.gid}>
-                                {p.name}
-                            </MenuItem>
-                        ))}
-                    </TextField>
-                    <TextField
-                        select
+                        options={(projects.data ?? []).map((p) => (
+                            ({
+                                value: p.gid,
+                                label: p.name
+                            })
+                        ))} />
+                    <SspartSelect
                         label="Section"
                         value={sectionGid}
-                        onChange={(e) => setSectionGid(e.target.value)}
-                        fullWidth
                         disabled={!effectiveProject || sections.isLoading}
-                        error={Boolean(sections.error)}
-                        helperText={sections.error ? errText(sections.error, 'Could not load the sections') : undefined}
-                    >
-                        <MenuItem value="">Any section</MenuItem>
-                        {(sections.data ?? []).map((s) => (
-                            <MenuItem key={s.gid} value={s.gid}>
-                                {s.name}
-                            </MenuItem>
-                        ))}
-                    </TextField>
+                        error={sections.error ? errText(sections.error, 'Could not load the sections') : null}
+                        onChange={setSectionGid}
+                        options={[{
+                            value: "",
+                            label: 'Any section'
+                        }, ...(sections.data ?? []).map((s) => (
+                            ({
+                                value: s.gid,
+                                label: s.name
+                            })
+                        ))]} />
                 </>
             )}
             <Autocomplete
@@ -620,18 +611,24 @@ function SourceDialog({ projectId, source, onClose }: { projectId: string; sourc
                     </MenuItem>
                 ))}
             </TextField>
-            <TextField select label="Workflow" value={workflowId} onChange={(e) => setWorkflowId(e.target.value)} fullWidth>
-                <MenuItem value="">No workflow (leave Tasks as Draft)</MenuItem>
-                {options.map((w) => (
-                    <MenuItem key={w.id} value={w.id}>
-                        {w.name}
-                    </MenuItem>
-                ))}
-            </TextField>
-            <FormControlLabel
-                control={<Switch checked={personal} onChange={(e) => setPersonal(e.target.checked)} />}
+            <SspartSelect
+                label="Workflow"
+                value={workflowId}
+                onChange={setWorkflowId}
+                options={[{
+                    value: "",
+                    label: 'No workflow (leave Tasks as Draft)'
+                }, ...options.map((w) => (
+                    ({
+                        value: w.id,
+                        label: w.name
+                    })
+                ))]} />
+            <SspartSwitch
+                size='small'
                 label="Personal: each member adds their own query, run as them"
-            />
+                checked={personal}
+                onChange={setPersonal} />
             {error && <SspartAlert tone="error">{error}</SspartAlert>}
         </SspartDialog>
     );

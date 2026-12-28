@@ -1,13 +1,9 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
-import Checkbox from '@mui/material/Checkbox';
 import Divider from '@mui/material/Divider';
-import InputAdornment from '@mui/material/InputAdornment';
-import FormControlLabel from '@mui/material/FormControlLabel';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { FormHeading } from '../components/FormHeading.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -23,6 +19,8 @@ import { iconFor } from '../theme/icons.js';
 import { SspartButton } from '@sspart/ui/button';
 
 import { SspartAlert, SspartSpinner } from '@sspart/ui/feedback';
+
+import { SspartCheckbox, SspartTextField } from '@sspart/ui/inputs';
 
 /** Mounted only once an org admin ticks Shared runner: approving rotates a shared runner of the same name. */
 function ReplacesShared({ name }: { name: string }) {
@@ -126,33 +124,21 @@ export function RunnerConnect() {
                 >
                     <Stack spacing={1.5}>
                         <StepTitle n={1} title="Enter the code from your terminal" done={!!found} />
-                        <TextField
+                        <SspartTextField
                             label="Code"
                             value={code}
-                            onChange={(e) => setCode(e.target.value.toUpperCase())}
                             placeholder="KQ7M-2XPD"
                             autoFocus={!code}
                             autoComplete="off"
-                            slotProps={{
-                                htmlInput: { maxLength: 9, spellCheck: false },
-                                input: {
-                                    endAdornment: request.isFetching ? (
-                                        <InputAdornment position="end">
-                                            <SspartSpinner size='small' label="Looking up the code" inline />
-                                        </InputAdornment>
-                                    ) : undefined,
-                                },
-                            }}
-                            helperText="atlas-runner configure prints it next to this page's link."
-                            sx={{
-                                '& input': {
-                                    fontFamily: font.mono,
-                                    fontSize: 16,
-                                    letterSpacing: '0.12em',
-                                    textAlign: 'center',
-                                },
-                            }}
-                        />
+                            hint={"atlas-runner configure prints it next to this page's link."}
+                            onChange={(v) => setCode(v.toUpperCase())}
+                            maxLength={9}
+                            spellCheck={false}
+                            align="center"
+                            suffix={request.isFetching ? (
+                                    <SspartSpinner size='small' label="Looking up the code" inline />
+                                ) : undefined}
+                            mono />
                         {request.error && <SspartAlert tone="error">{request.error.message}</SspartAlert>}
                         {denied && <SspartAlert>Denied. The runner will not connect.</SspartAlert>}
 
@@ -180,21 +166,19 @@ export function RunnerConnect() {
                                     </Typography>
                                 </Stack>
                                 {me?.org_role === 'admin' && (
-                                    <FormControlLabel
-                                        control={<Checkbox checked={shared} onChange={(e) => setShared(e.target.checked)} />}
+                                    <SspartCheckbox
+                                        size='small'
                                         label="Shared runner: no owner, runs Tasks for projects that allow shared runners"
-                                        slotProps={{ typography: { sx: { fontSize: 13 } } }}
-                                    />
+                                        checked={shared}
+                                        onChange={setShared} />
                                 )}
                                 {shared && (
-                                    <TextField
+                                    <SspartTextField
                                         label="Labels"
-                                        size="small"
                                         value={labelsText}
-                                        onChange={(e) => setLabelsText(e.target.value)}
-                                        error={labelsBad}
-                                        helperText={labelsBad ? RUNNER_LABELS_RULE : RUNNER_LABELS_HELP}
-                                    />
+                                        error={labelsBad ? RUNNER_LABELS_RULE : null}
+                                        hint={RUNNER_LABELS_HELP}
+                                        onChange={setLabelsText} />
                                 )}
                                 {shared && <ReplacesShared name={found.name} />}
                                 {approve.error && <SspartAlert tone="error">{approve.error.message}</SspartAlert>}

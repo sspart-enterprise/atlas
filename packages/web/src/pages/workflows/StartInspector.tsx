@@ -1,16 +1,14 @@
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
-import Switch from '@mui/material/Switch';
-import FormControlLabel from '@mui/material/FormControlLabel';
 import { RunnerLabelsSchema, WORKFLOW_INPUT_KINDS, type IProject, type IWorkflow } from '@atlas/shared';
 import { RUNNER_LABELS_RULE, formatRunnerLabels, parseRunnerLabels } from '../../utils/runnerLabels.js';
 import { SelectableCard } from '../../components/SchedulePresetFields.js';
 import { COLOR } from '../../theme/colors.js';
 import { INPUT_KIND_HINT, INPUT_KIND_LABEL } from './labels.js';
 import { WorkflowTriggerFields } from './WorkflowTriggerFields.js';
+
+import { SspartSelect, SspartSwitch, SspartTextField } from '@sspart/ui/inputs';
 
 interface Props {
     workflow: IWorkflow;
@@ -47,38 +45,28 @@ export function StartInspector({ workflow: wf, projects, onChange }: Props) {
     };
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <TextField
+            <SspartTextField
                 label="Name"
-                size="small"
                 value={wf.name}
-                onChange={(e) => onChange({ name: e.target.value })}
-                error={!wf.name.trim()}
-                fullWidth
-            />
-            <TextField
+                error={wf.name.trim() ? null : 'A workflow needs a name'}
+                onChange={(v) => onChange({ name: v })} />
+            <SspartTextField
                 label="Description"
-                size="small"
                 value={wf.description ?? ''}
-                onChange={(e) => onChange({ description: e.target.value || null })}
                 multiline
                 minRows={2}
-                fullWidth
-            />
-            <TextField
-                select
+                onChange={(v) => onChange({ description: v || null })} />
+            <SspartSelect
                 label="Project"
-                size="small"
                 // Until projects load, an id with no matching option makes MUI warn.
                 value={projects.some((p) => p.id === wf.project_id) ? (wf.project_id ?? '') : ''}
-                onChange={(e) => onChange({ project_id: e.target.value || null })}
-                fullWidth
-            >
-                {projects.map((p) => (
-                    <MenuItem key={p.id} value={p.id}>
-                        {p.name}
-                    </MenuItem>
-                ))}
-            </TextField>
+                onChange={(v) => onChange({ project_id: v || null })}
+                options={projects.map((p) => (
+                    ({
+                        value: p.id,
+                        label: p.name
+                    })
+                ))} />
 
             <Box>
                 <SectionLabel>Input</SectionLabel>
@@ -106,73 +94,54 @@ export function StartInspector({ workflow: wf, projects, onChange }: Props) {
             <WorkflowTriggerFields workflow={wf} onChange={onChange} />
 
             {wf.input_kind === 'item' && (
-                <TextField
+                <SspartTextField
                     label="Tasks in parallel"
                     type="number"
-                    size="small"
-                    value={wf.max_parallel_runs}
-                    onChange={(e) =>
+                    value={String(wf.max_parallel_runs)}
+                    hint="Each Task runs on its own branch; its sub-tasks always run one at a time"
+                    onChange={(v) =>
                         onChange({
                             max_parallel_runs: Math.min(
                                 10,
-                                Math.max(1, Math.round(Number(e.target.value) || 1))
+                                Math.max(1, Math.round(Number(v) || 1))
                             ),
-                        })
-                    }
-                    helperText="Each Task runs on its own branch; its sub-tasks always run one at a time"
-                    slotProps={{ htmlInput: { min: 1, max: 10 } }}
-                    fullWidth
-                />
+                        })}
+                    min={1}
+                    max={10} />
             )}
 
             {wf.input_kind !== 'sub_task' && (
-                <TextField
+                <SspartTextField
                     label="Runner labels"
-                    size="small"
                     value={labelsText}
-                    onChange={(e) => setLabelsText(e.target.value)}
-                    onBlur={commitLabels}
-                    error={labelsBad}
-                    helperText={
-                        labelsBad
-                            ? RUNNER_LABELS_RULE
-                            : 'Only runners that carry every label run this workflow. Empty: any runner. Labels are set by an org admin on Admin → Runners.'
-                    }
-                    fullWidth
-                />
+                    error={labelsBad ? RUNNER_LABELS_RULE : null}
+                    hint='Only runners that carry every label run this workflow. Empty: any runner. Labels are set by an org admin on Admin → Runners.'
+                    onChange={setLabelsText}
+                    onBlur={commitLabels} />
             )}
 
-            <TextField
+            <SspartTextField
                 label="Max loops"
                 type="number"
-                size="small"
-                value={wf.max_loops}
-                onChange={(e) =>
+                value={String(wf.max_loops)}
+                hint="Fail connections taken before the item goes back to you"
+                onChange={(v) =>
                     onChange({
                         max_loops: Math.min(
                             20,
-                            Math.max(1, Math.round(Number(e.target.value) || 1))
+                            Math.max(1, Math.round(Number(v) || 1))
                         ),
-                    })
-                }
-                helperText="Fail connections taken before the item goes back to you"
-                slotProps={{ htmlInput: { min: 1, max: 20 } }}
-                fullWidth
-            />
+                    })}
+                min={1}
+                max={20} />
 
-            <FormControlLabel
-                control={
-                    <Switch
-                        checked={wf.status === 'active'}
-                        onChange={(_, on) => onChange({ status: on ? 'active' : 'inactive' })}
-                    />
-                }
-                label={
-                    <Typography sx={{ fontSize: 13, color: COLOR.text.primary }}>
-                        Active — starts runs from its trigger
-                    </Typography>
-                }
-            />
+            <SspartSwitch
+                size='small'
+                label={<Typography sx={{ fontSize: 13, color: COLOR.text.primary }}>
+                    Active — starts runs from its trigger
+                </Typography>}
+                checked={wf.status === 'active'}
+                onChange={on => onChange({ status: on ? 'active' : 'inactive' })} />
 
             {/* The worktree is PROVISIONED here, at the start of a run, but its
                 toggle lives on End with the rest of Delivery (ADR 0014). Nothing

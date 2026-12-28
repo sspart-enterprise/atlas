@@ -12,6 +12,8 @@ import { useCompleteSetup } from '../hooks/useAuth.js';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartAlert } from '@sspart/ui/feedback';
 
+import { SspartTextField } from '@sspart/ui/inputs';
+
 const STEPS = ['Setup token', 'Admin account', 'Organisation'];
 const MIN_PASSWORD = 12;
 const BROWSER_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -92,52 +94,47 @@ export function Setup() {
             </Stepper>
             <Stack component="form" spacing={1} onSubmit={onSubmit} noValidate>
                 {step === 0 && (
-                    <TextField
+                    <SspartTextField
                         label="Setup token"
                         value={token}
-                        onChange={(e) => setToken(e.target.value)}
-                        helperText="Printed in the server log the first time Atlas starts."
                         autoFocus
                         required
-                    />
+                        hint="Printed in the server log the first time Atlas starts."
+                        onChange={setToken} />
                 )}
                 {step === 1 && (
                     <>
-                        <TextField
+                        <SspartTextField
                             label="Email"
                             type="email"
                             autoComplete="username"
                             autoFocus
                             value={admin.email}
-                            onChange={(e) => setAdmin({ ...admin, email: e.target.value })}
                             required
-                        />
-                        <TextField
+                            onChange={(v) => setAdmin({ ...admin, email: v })} />
+                        <SspartTextField
                             label="Your name"
                             value={admin.display_name}
-                            onChange={(e) => setAdmin({ ...admin, display_name: e.target.value })}
                             required
-                        />
-                        <TextField
+                            onChange={(v) => setAdmin({ ...admin, display_name: v })} />
+                        <SspartTextField
                             label="Password"
                             type="password"
                             autoComplete="new-password"
                             value={admin.password}
-                            onChange={(e) => setAdmin({ ...admin, password: e.target.value })}
-                            helperText={`At least ${MIN_PASSWORD} characters. This is the break-glass account if single sign-on is down.`}
                             required
-                        />
+                            hint={`At least ${MIN_PASSWORD} characters. This is the break-glass account if single sign-on is down.`}
+                            onChange={(v) => setAdmin({ ...admin, password: v })} />
                     </>
                 )}
                 {step === 2 && (
                     <>
-                        <TextField
+                        <SspartTextField
                             label="Organisation name"
                             value={orgName}
-                            onChange={(e) => setOrgName(e.target.value)}
                             autoFocus
                             required
-                        />
+                            onChange={setOrgName} />
                         <Autocomplete
                             options={zones}
                             value={timezone}
