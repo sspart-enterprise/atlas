@@ -37,7 +37,7 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
     const gateTotal = w.gates.pass + w.gates.fail + w.gates.unavailable + w.gates.needs_review;
 
     return (
-        <Box sx={{ display: 'grid', gap: { xs: 1, md: 1.5 } }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: { xs: 1, md: 1.5 } }}>
             <TileGrid cols={5}>
                 <StatTile
                     label="Success rate"
@@ -78,7 +78,7 @@ export function WorkflowsTab({ window }: { window: AnalyticsWindow }) {
             {/* The park list grows with every kind; the two short cards stack beside it
                 rather than one of them stretching to its height. */}
             <CardGrid>
-                <Box sx={{ display: 'grid', gap: { xs: 1, md: 1.5 }, alignContent: 'start' }}>
+                <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: { xs: 1, md: 1.5 }, alignContent: 'start' }}>
                     <SspartCard>
                         <ChartTitle title="How runs ended" sub="Top-level runs started in this window, by where they are now." />
                         {w.runs.total === 0 ? (

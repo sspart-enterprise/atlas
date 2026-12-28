@@ -50,7 +50,7 @@ export function OverviewTab({ window }: { window: AnalyticsWindow }) {
     const unit = d.period.bucket === 'week' ? 'week' : 'day';
 
     return (
-        <Box sx={{ display: 'grid', gap: { xs: 1, md: 1.5 } }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: { xs: 1, md: 1.5 } }}>
             <Hero
                 titleComponent="h2"
                 breadcrumb={

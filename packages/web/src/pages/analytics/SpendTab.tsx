@@ -110,7 +110,7 @@ export function SpendTab({ window }: { window: AnalyticsWindow }) {
     const ce = s.cost_efficiency;
 
     return (
-        <Box sx={{ display: 'grid', gap: { xs: 1, md: 1.5 } }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: { xs: 1, md: 1.5 } }}>
             <TileGrid cols={4}>
                 <StatTile
                     label="Spend"

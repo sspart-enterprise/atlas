@@ -169,7 +169,7 @@ const toShell = (groups: NavGroup[], counts: SidenavCounts): ShellNavGroup[] =>
                 href: i.path,
                 icon: iconFor(i.icon),
                 bottom: !!i.bottom,
-                ...(n !== undefined && (i.unread ? { badge: n } : { count: n })),
+                ...(n !== undefined && (i.unread ? n > 0 && { badge: n } : { count: n })),
             };
         }),
     }));

@@ -87,7 +87,7 @@ function Tiles({ d, window }: { d: IAnalyticsDelivery; window: AnalyticsWindow }
                 />
             </TileGrid>
 
-            <Box component="section" aria-labelledby="delivery-flow-quality" sx={{ display: 'grid', gap: { xs: 0.75, md: 1 } }}>
+            <Box component="section" aria-labelledby="delivery-flow-quality" sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: { xs: 0.75, md: 1 } }}>
                 <SspartText weight={700} as='h3' id="delivery-flow-quality">
                     Flow and quality
                 </SspartText>
@@ -152,7 +152,7 @@ export function DeliveryTab({ window }: { window: AnalyticsWindow }) {
     const sourceTotal = d.source_mix.jira + d.source_mix.native;
 
     return (
-        <Box sx={{ display: 'grid', gap: { xs: 1, md: 1.5 } }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: { xs: 1, md: 1.5 } }}>
             <Tiles d={d} window={window} />
 
             <CardGrid>
