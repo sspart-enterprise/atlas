@@ -21,23 +21,15 @@ const gone = makeUser({
     last_login_at: '2026-10-01T10:00:00.000Z',
 });
 
-function mount(users: IUser[], detail: unknown = null) {
+function mount(users: IUser[]) {
     server.use(
         http.get(`${BASE}/auth/me`, () => HttpResponse.json(me)),
         http.get(`${BASE}/admin/users`, () => HttpResponse.json(users)),
-        http.get(`${BASE}/license`, () =>
-            HttpResponse.json({ banner: null, read_only: false, expires_at: null, grace_ends_at: null, detail }),
-        ),
     );
     return renderWithProviders(<AdminUsers />, { initialEntries: ['/admin/users'] });
 }
 
 describe('AdminUsers — managing people', () => {
-    it('shows seats in use from the licence', async () => {
-        mount([me], { seats: 10, seats_used: 3 });
-        expect(await screen.findByText(/3 of 10 seats in use/)).toBeInTheDocument();
-    });
-
     it('shows a deactivated SSO person with their last sign-in, and reactivates them', async () => {
         let sent: unknown = null;
         server.use(

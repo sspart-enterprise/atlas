@@ -29,6 +29,14 @@ describe('migrations (Knex, via globalSetup)', () => {
         );
     });
 
+    it('002 drops the licence columns and keeps install_id, which the setup token needs', async () => {
+        const rows = await sql<{ column_name: string }>`
+            SELECT column_name FROM information_schema.columns
+            WHERE table_name = 'org_settings' AND column_name IN ('license', 'license_status', 'install_id')
+        `.execute(testDb);
+        expect(rows.rows).toEqual([{ column_name: 'install_id' }]);
+    });
+
     it('seeded the singleton org_settings row', async () => {
         const row = await testDb
             .selectFrom('org_settings')

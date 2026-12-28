@@ -6,7 +6,6 @@ import { db } from '../db/kysely-client.js';
 import type { DB, UsersTable } from '../db/types.js';
 import { ApiError } from '../utils/errors.js';
 import { auditFrom } from './audit.js';
-import { seatAvailable } from './license.js';
 import { publicOrigin } from './principal.js';
 import { teamsService, type IIdpTx } from './teams.js';
 import { adminUpdateUser, createUser, findUserByEmail, type UserRow } from './users.js';
@@ -226,11 +225,9 @@ async function assertUserNameFree(userName: string, ex: Kysely<DB> | Transaction
     if (clash) throw new ScimError('conflict', 'A user with that userName already exists', 409, 'uniqueness');
 }
 
-const NO_SEAT = 'No seat available: deactivate someone or add seats to the licence';
-
 /**
  * F22: SCIM does not apply the allowed domains. The IdP is trusted to
- * provision; a person outside them holds a seat but cannot sign in by SSO.
+ * provision; a person outside them exists but cannot sign in by SSO.
  */
 export async function createScimUser(req: FastifyRequest, change: IScimUserChange): Promise<UserRow> {
     const userName = change.userName ?? '';
@@ -238,7 +235,6 @@ export async function createScimUser(req: FastifyRequest, change: IScimUserChang
     const { user, linked } = await db
         .transaction()
         .execute(async (trx) => {
-            await sql`SELECT id FROM org_settings WHERE id = 1 FOR UPDATE`.execute(trx);
             const existing = await findUserByEmail(email, trx);
             if (existing) {
                 // M5 ruling: an SSO-created person (no SCIM link, no password) is adopted, since Entra's
@@ -264,7 +260,6 @@ export async function createScimUser(req: FastifyRequest, change: IScimUserChang
                 return { user: adopted, linked: true };
             }
             await assertUserNameFree(userName, trx);
-            if (!(await seatAvailable(trx))) throw new ApiError('conflict', NO_SEAT, 409);
             const created = await createUser(
                 {
                     email,
@@ -280,20 +275,20 @@ export async function createScimUser(req: FastifyRequest, change: IScimUserChang
         .catch(uniqueConflict);
     if (linked) {
         await auditFrom(req, 'user.update', { type: 'user', id: user.id }, { linked: 'scim' });
-        // The create's `active` applies to the adopted person too; reactivation takes a seat like any other.
+        // The create's `active` applies to the adopted person too.
         const status = change.active === undefined ? undefined : change.active ? 'active' : 'deactivated';
         if (status !== undefined && status !== user.status) return adminUpdateUser(req, null, user.id, { status });
         return user;
     }
     await auditFrom(req, 'user.create', { type: 'user', id: user.id }, { email: user.email, org_role: 'member', local: false });
-    // An IdP may provision someone inactive; the seat is freed again at once.
+    // An IdP may provision someone inactive.
     if (change.active === false) return adminUpdateUser(req, null, user.id, { status: 'deactivated' });
     return user;
 }
 
 /**
  * PUT and PATCH. A status change goes through `adminUpdateUser` (null actor),
- * so every deactivation side effect, the seat rule and the last-admin rule run
+ * so every deactivation side effect and the last-admin rule run
  * exactly as on Admin → Users.
  */
 export async function updateScimUser(req: FastifyRequest, id: string, change: IScimUserChange, mode: 'put' | 'patch'): Promise<UserRow> {
@@ -312,7 +307,7 @@ export async function updateScimUser(req: FastifyRequest, id: string, change: IS
     const status = change.active === undefined ? undefined : change.active ? 'active' : 'deactivated';
     // M3: a repeat deactivation goes through too, so an IdP retry re-runs side effects that failed the first time.
     if (status !== undefined && (status !== row.status || status === 'deactivated')) {
-        // One UPDATE: a 409 on the status (no seat, last active admin) leaves the profile as it was.
+        // One UPDATE: a 409 on the status (last active admin) leaves the profile as it was.
         row = await adminUpdateUser(req, null, id, { status }, next).catch(uniqueConflict);
         if (changed.length > 0) await auditFrom(req, 'user.update', { type: 'user', id }, { changed });
     } else if (changed.length > 0) {

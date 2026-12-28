@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-    LicenseUploadSchema,
     LoginSchema,
     SetupSchema,
     SsoConfigSchema,
@@ -29,13 +28,6 @@ describe('auth schemas', () => {
     it('SetupSchema rejects an 11-character password and accepts 12', () => {
         expect(SetupSchema.safeParse(setup('a'.repeat(11))).success).toBe(false);
         expect(SetupSchema.safeParse(setup('a'.repeat(12))).success).toBe(true);
-    });
-
-    it('SetupSchema accepts an optional licence and LicenseUploadSchema rejects a blank one', () => {
-        expect(SetupSchema.safeParse({ ...setup('a'.repeat(12)), license: 'abc.def' }).success).toBe(true);
-        expect(SetupSchema.safeParse({ ...setup('a'.repeat(12)), license: '' }).success).toBe(false);
-        expect(LicenseUploadSchema.safeParse({ license: '  ' }).success).toBe(false);
-        expect(LicenseUploadSchema.safeParse({ license: 'abc.def' }).success).toBe(true);
     });
 
     it('SetupSchema and UpdateOrgSettingsSchema refuse an unknown time zone (schedules would never fire)', () => {

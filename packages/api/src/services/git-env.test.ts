@@ -46,7 +46,7 @@ describe('gitInvokeEnv', () => {
     });
 
     it("keeps the API server's secrets out of every child, and CLI auth and PATH in", () => {
-        for (const k of ['ATLAS_MASTER_KEY', 'ATLAS_LICENSE', 'ATLAS_ASSISTANT_LIVE_KEY', 'DATABASE_URL', 'TEST_DATABASE_URL', 'POSTGRES_PASSWORD', 'PGPASSWORD']) vi.stubEnv(k, 'secret');
+        for (const k of ['ATLAS_MASTER_KEY', 'ATLAS_ASSISTANT_LIVE_KEY', 'DATABASE_URL', 'TEST_DATABASE_URL', 'POSTGRES_PASSWORD', 'PGPASSWORD']) vi.stubEnv(k, 'secret');
         vi.stubEnv('ANTHROPIC_API_KEY', 'cli-key');
         vi.stubEnv('ATLAS_EXECUTION', 'local');
         const env = hostEnv();

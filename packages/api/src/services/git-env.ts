@@ -52,7 +52,7 @@ const PARENT_CLAUDE_SESSION_VARS = [
  * denylist, not `gateEnv`'s allowlist, because each CLI reads its own auth
  * env (ANTHROPIC_API_KEY, CLAUDE_CODE_*, …) that a list of ours would miss.
  */
-const SERVER_SECRET_ENV = /^(ATLAS_MASTER_KEY|ATLAS_LICENSE|ATLAS_ASSISTANT_LIVE_KEY|(TEST_)?DATABASE_URL|POSTGRES_\w*|PG\w*)$/;
+const SERVER_SECRET_ENV = /^(ATLAS_MASTER_KEY|ATLAS_ASSISTANT_LIVE_KEY|(TEST_)?DATABASE_URL|POSTGRES_\w*|PG\w*)$/;
 
 /** `process.env` for a child: no parent Claude session, no server secrets. */
 export function hostEnv(): NodeJS.ProcessEnv {

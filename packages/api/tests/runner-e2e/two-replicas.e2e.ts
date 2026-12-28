@@ -4,9 +4,6 @@
 // front stands in for the load balancer. The real `atlas-runner` connects
 // through the front. The cases share one org, project and runner and run in
 // order; case e kills B mid-step, case f kills a second B mid log-sink drain.
-//
-// B verifies the stored licence with the real public key, so it sees it as
-// invalid: only `read_only` blocks work (`isLicenseWritable`), so B still starts runs.
 // Run: `pnpm -F @atlas/api test:runner-e2e`.
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
@@ -16,10 +13,8 @@ import type { ICheckoutPrepareResult, ICommandRunResult } from '@atlas/shared';
 import { buildApp } from '../../src/server.js';
 import { TEST_ORIGIN } from '../_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../_pg-db.js';
-import { testLicense } from '../_license.js';
 import { ensureTestProject } from '../../src/services/test-project.js';
 import { ensureSetupToken } from '../../src/services/setup.js';
-import { registerLicenseBus } from '../../src/services/license.js';
 import { reapRunsOf } from '../../src/services/orphan-runs.js';
 import { refreshLive, replicaHooks, replicaId, setReplicaState, startReplica, stopReplica } from '../../src/services/replica.js';
 import { busBroadcast, onBus, startBus, stopBus } from '../../src/services/replica-bus.js';
@@ -30,10 +25,6 @@ import { startLogSinkDrain, stopLogSinkDrain } from '../../src/services/log-sink
 import { makeTlsPair, startFakeWebhook } from '../_log-receivers.js';
 import { cleanupRunners, cookieOf, deliveryWorkflow, freePort, installFakeClis, machine, queueTask, register, runOf, scratch, tuneFakeClaude, until, type IRegistered } from './_harness.js';
 import { front, startReplicaProcess, type IFront, type IReplicaProcess } from './_replicas.js';
-
-vi.mock('../../src/services/license-key.js', async () => ({
-    LICENSE_PUBLIC_KEY_PEM: (await import('../_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
-}));
 
 const savedEnv = { ...process.env };
 
@@ -55,7 +46,6 @@ async function startA(): Promise<void> {
         refreshLive().catch(() => undefined);
     });
     registerSseBus();
-    registerLicenseBus();
     await startBus();
     busBroadcast({ t: 'replica.joined' });
     app = await buildApp({ logger: false });
@@ -151,7 +141,7 @@ beforeAll(async () => {
         method: 'POST',
         url: '/api/setup',
         headers: { origin: TEST_ORIGIN },
-        payload: { setup_token: token, admin: { email: 'ada@acme.test', display_name: 'Ada', password: 'correct horse battery' }, org_name: 'Acme', scheduling_timezone: 'UTC', license: testLicense({ mode: 'offline' }) },
+        payload: { setup_token: token, admin: { email: 'ada@acme.test', display_name: 'Ada', password: 'correct horse battery' }, org_name: 'Acme', scheduling_timezone: 'UTC' },
     });
     expect(setup.statusCode).toBe(201);
     admin = { id: (await testDb.selectFrom('users').select('id').where('email', '=', 'ada@acme.test').executeTakeFirstOrThrow()).id, cookie: cookieOf(setup) };

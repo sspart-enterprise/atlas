@@ -22,7 +22,6 @@ import { RUNNER_CLOSE, RUNNER_PROTOCOL_VERSION, type ActionResult, type ICommand
 import { buildApp } from '../../src/server.js';
 import { TEST_ORIGIN } from '../_auth.js';
 import { closeTestDb, testDb, truncateAll } from '../_pg-db.js';
-import { testLicense } from '../_license.js';
 import { ensureTestProject } from '../../src/services/test-project.js';
 import { workflowsService } from '../../src/services/workflows.js';
 import { kickWorkflowDispatch } from '../../src/services/workflow-engine.js';
@@ -48,10 +47,6 @@ import {
     type IMachine,
     type IRegistered,
 } from './_harness.js';
-
-vi.mock('../../src/services/license-key.js', async () => ({
-    LICENSE_PUBLIC_KEY_PEM: (await import('../_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
-}));
 
 const savedTimings = { ...runnerTimings };
 const savedEnv = { ...process.env };
@@ -189,7 +184,7 @@ beforeAll(async () => {
         method: 'POST',
         url: '/api/setup',
         headers: { origin: TEST_ORIGIN },
-        payload: { setup_token: token, admin: { email: 'ada@acme.test', display_name: 'Ada', password: 'correct horse battery' }, org_name: 'Acme', scheduling_timezone: 'UTC', license: testLicense({ mode: 'offline' }) },
+        payload: { setup_token: token, admin: { email: 'ada@acme.test', display_name: 'Ada', password: 'correct horse battery' }, org_name: 'Acme', scheduling_timezone: 'UTC' },
     });
     expect(setup.statusCode).toBe(201);
     admin = { id: (setup.json() as { user: { id: string } }).user?.id ?? '', cookie: cookieOf(setup) };

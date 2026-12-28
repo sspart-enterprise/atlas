@@ -1,7 +1,6 @@
 // Bring-up for one load scenario: 1 or 2 real `main.ts` replicas behind a
-// round-robin TCP front, an admin and a fan-out member seeded in-process (the
-// children cannot verify a test licence, so there is no /api/setup: pre-flight
-// F1), P projects with a `quick` workflow each, and R fake runners connected
+// round-robin TCP front, an admin and a fan-out member seeded in-process,
+// P projects with a `quick` workflow each, and R fake runners connected
 // through the front.
 //
 // Safety: ports come from freePort() and pass assertNotDevPort; children are
@@ -36,7 +35,7 @@ export interface ICluster {
 
 const MEMBER = { email: 'load-member@load.test', password: 'load member password 1' };
 
-/** A user and a live session, written straight to the load DB (no seat check, no licence). */
+/** A user and a live session, written straight to the load DB (no /api/setup). */
 async function seedUser(email: string, role: 'admin' | 'member', password: string | null): Promise<{ id: string; cookie: string }> {
     const user = await createUser({ email, display_name: role === 'admin' ? 'Load Admin' : 'Load Member', org_role: role, password_hash: password ? await hashPassword(password) : null }, testDb);
     const token = randomBytes(32).toString('base64url');

@@ -5,16 +5,10 @@ import { TEST_ORIGIN } from '../../tests/_auth.js';
 import { buildApp } from '../server.js';
 import { ensureSetupToken } from '../services/setup.js';
 import { decrypt } from '../services/crypto.js';
-import { testLicense } from '../../tests/_license.js';
-import { getLicenseStatus, loadLicense } from '../services/license.js';
 import { runSeed } from '../db/seed.js';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
-vi.mock('../services/license-key.js', async () => ({
-    LICENSE_PUBLIC_KEY_PEM: (await import('../../tests/_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
-}));
 
 // On first boot with no users the server mints a one-time setup
 // token; /setup consumes it exactly once to create the break-glass admin.
@@ -28,7 +22,6 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
     await truncateAll();
-    await loadLicense();
 });
 afterAll(async () => {
     await app.close();
@@ -166,35 +159,6 @@ describe('first-boot setup', () => {
         const token = (await ensureSetupToken(silent)) as string;
         expect((await post(body(token), null)).statusCode).toBe(403);
         expect((await post(body(token), 'https://evil.example')).statusCode).toBe(403);
-    });
-});
-
-describe('setup licence step (step 3)', () => {
-    it('stores a valid licence, loads it and audits it without the token', async () => {
-        const token = await ensureSetupToken(silent);
-        const license = testLicense({ seats: 25 });
-        const res = await post(body(token as string, { license }));
-        expect(res.statusCode).toBe(201);
-        const org = await testDb.selectFrom('org_settings').select('license').executeTakeFirstOrThrow();
-        expect(org.license).toBe(license);
-        expect((await getLicenseStatus(true)).detail).toMatchObject({ state: 'valid', seats: 25, seats_used: 1 });
-        const audit = await testDb.selectFrom('audit_log').select(['action', 'detail']).orderBy('created_at').execute();
-        expect(audit.map((a) => a.action).sort()).toEqual(['license.update', 'setup.complete']);
-        expect(JSON.stringify(audit)).not.toContain(license.split('.')[1]);
-    });
-
-    it('rejects an invalid licence with 400 and creates nothing', async () => {
-        const token = await ensureSetupToken(silent);
-        const res = await post(body(token as string, { license: 'forged.licence' }));
-        expect(res.statusCode).toBe(400);
-        expect(res.json().error).toMatch(/License is not valid/);
-        expect(await testDb.selectFrom('users').select('id').execute()).toEqual([]);
-    });
-
-    it('is optional: setup without a licence leaves the install unlicensed', async () => {
-        const token = await ensureSetupToken(silent);
-        expect((await post(body(token as string))).statusCode).toBe(201);
-        expect((await getLicenseStatus(true)).detail).toMatchObject({ state: 'unlicensed', seats: 1, seats_used: 1 });
     });
 });
 

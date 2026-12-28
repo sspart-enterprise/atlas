@@ -6,7 +6,6 @@ import type { IOnboardingStatus, IOnboardingStep } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { getAuthConfig } from './auth.js';
 import { scopeProjects, scopeProjectsOrNull } from './authz.js';
-import { getLicenseStatus } from './license.js';
 import { normalizeCapabilities } from './runner-capabilities.js';
 import { onlineRunnerIds } from './runner-rpc.js';
 
@@ -47,7 +46,6 @@ export async function onboardingStatus(user: { id: string; orgAdmin: boolean }, 
         user.orgAdmin
             ? Promise.all([
                   getAuthConfig(),
-                  getLicenseStatus(true),
                   db.selectFrom('credentials').select('id').executeTakeFirst(),
               ])
             : Promise.resolve(null),
@@ -62,10 +60,9 @@ export async function onboardingStatus(user: { id: string; orgAdmin: boolean }, 
         { id: 'first_pr', done: Boolean(firstPr) },
     ];
     if (admin) {
-        const [auth, license, credential] = admin;
+        const [auth, credential] = admin;
         steps.push(
             { id: 'sso', done: auth.oidc_enabled || auth.saml_enabled },
-            { id: 'license', done: ['valid', 'expiring'].includes(license.detail?.state ?? '') },
             { id: 'git_credential', done: Boolean(credential) },
         );
     }

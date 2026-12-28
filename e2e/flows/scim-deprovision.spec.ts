@@ -11,7 +11,7 @@ import { resetSso, ssoPerson } from '../helpers/sso.js';
 // group, Linus signs in through the fake SAML IdP, and Entra's deactivate
 // ("False") signs him out at once, revokes his runner and is audited via scim.
 // Then Okta's no-path replace does the same for Margaret.
-// The e2e install has one seat (the admin's), so both people exist beforehand
+// Both people exist beforehand
 // with no password (ssoPerson), as an earlier SSO sign-in leaves them: Entra's
 // create adopts Linus by email (M5) and Okta's lookup finds Margaret by email.
 

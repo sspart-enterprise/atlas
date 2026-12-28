@@ -49,7 +49,6 @@ function useInvalidateUsers() {
     return () => {
         void qc.invalidateQueries({ queryKey: ADMIN_USERS_KEY });
         void qc.invalidateQueries({ queryKey: USERS_KEY });
-        void qc.invalidateQueries({ queryKey: ['org-license'] });
     };
 }
 

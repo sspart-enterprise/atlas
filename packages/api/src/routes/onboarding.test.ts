@@ -3,19 +3,13 @@
 // quick_workflow_id from visible projects only.
 import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { IOnboardingStatus } from '@atlas/shared';
-
-vi.mock('../services/license-key.js', async () => ({
-    LICENSE_PUBLIC_KEY_PEM: (await import('../../tests/_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
-}));
 
 import { addMember, buildTestApp, createTestUser, runAs } from '../../tests/_auth.js';
 import { SIMULATED_CAPS, connectFake, makeRunner, makeSharedRunner } from '../../tests/_fake-runner.js';
 import { insertAgent, insertItem, insertProject } from '../../tests/_items.js';
-import { daysFrom, testLicense } from '../../tests/_license.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
-import { loadLicense } from '../services/license.js';
 import { resetRunnerGateway } from '../services/runner-rpc.js';
 import { hashRunnerToken } from '../services/runners.js';
 
@@ -39,7 +33,6 @@ beforeAll(async () => {
 beforeEach(async () => {
     await truncateAll();
     resetRunnerGateway();
-    await loadLicense();
     const m = await createTestUser({ display_name: 'Mem' });
     const a = await createTestUser({ org_role: 'admin', display_name: 'Adm' });
     member = { id: m.user.id, cookie: m.cookie };
@@ -69,9 +62,9 @@ describe('who may read it (F8)', () => {
 });
 
 describe('steps', () => {
-    it('a member gets exactly four steps and an org admin seven, in order', async () => {
+    it('a member gets exactly four steps and an org admin six, in order', async () => {
         expect((await status(member.cookie)).steps.map((s) => s.id)).toEqual(['runner', 'cli', 'project', 'first_pr']);
-        expect((await status(admin.cookie)).steps.map((s) => s.id)).toEqual(['runner', 'cli', 'project', 'first_pr', 'sso', 'license', 'git_credential']);
+        expect((await status(admin.cookie)).steps.map((s) => s.id)).toEqual(['runner', 'cli', 'project', 'first_pr', 'sso', 'git_credential']);
         expect(await status(member.cookie)).toEqual({
             steps: [
                 { id: 'runner', done: false },
@@ -173,21 +166,6 @@ describe('steps', () => {
             .where('id', '=', 1)
             .execute();
         expect(done(await status(admin.cookie)).sso).toBe(true);
-    });
-
-    it.each([
-        ['valid', 200, true],
-        ['expiring', 10, true],
-        ['grace', -2, false],
-        ['read_only', -30, false],
-    ])('license: %s', async (_state, days, want) => {
-        await testDb.updateTable('org_settings').set({ license: testLicense({ expires_at: daysFrom(new Date(), days).toISOString() }) }).where('id', '=', 1).execute();
-        await loadLicense();
-        expect(done(await status(admin.cookie)).license).toBe(want);
-    });
-
-    it('license: none is not done', async () => {
-        expect(done(await status(admin.cookie)).license).toBe(false);
     });
 
     it('git_credential: any server credential', async () => {

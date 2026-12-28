@@ -21,7 +21,6 @@ import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
-import { useLicenseStatus } from '../hooks/useLicense.js';
 import { useAdminUsers, useCreateUser, useUpdateUser } from '../hooks/useTeam.js';
 import { ATLAS_PALETTE, TYPOGRAPHY } from '../theme/tokens.js';
 import { NotFound } from './NotFound.js';
@@ -247,12 +246,11 @@ function UserRow({ u, me, users }: { u: IUser; me: IUser; users: IUser[] }) {
     );
 }
 
-/** Admin → Users & seats: add, change role and reporting line, deactivate. Every change is audited. */
+/** Admin → Users: add, change role and reporting line, deactivate. Every change is audited. */
 export function AdminUsers() {
     useSetPageTitle('Users');
     const me = useCurrentUser();
     const { data: users, isLoading } = useAdminUsers();
-    const { data: license } = useLicenseStatus();
     const [adding, setAdding] = useState(false);
 
     if (me && me.org_role !== 'admin') return <NotFound />;
@@ -263,17 +261,12 @@ export function AdminUsers() {
             </Box>
         );
     }
-    const seats = license?.detail;
     return (
         <Box sx={{ px: { xs: 3, md: 8 }, py: 4 }}>
             <PageHeader
                 icon="group"
                 title="Users"
-                subtitle={
-                    seats
-                        ? `${seats.seats_used} of ${seats.seats} seats in use. Deactivating someone frees their seat; their history and Tasks stay.`
-                        : 'Everyone who can sign in to this Atlas install.'
-                }
+                subtitle="Everyone who can sign in to this Atlas install. Deactivating someone keeps their history and Tasks."
                 actions={
                     <Button variant="contained" onClick={() => setAdding(true)}>
                         Add user

@@ -28,7 +28,6 @@ import {
     runnerInfo,
     runnerTimings,
     sendToRunner,
-    takeRunnersOnlinePeak,
     terminalHooks,
 } from './runner-rpc.js';
 import type { RunnerRow } from './runners.js';
@@ -237,15 +236,6 @@ describe('traffic', () => {
         const sock = await connect();
         sock.throwOnSend = true;
         expect(sendToRunner(runner.id, { type: 'ack', job_id: 'x' })).toBe(true);
-    });
-
-    it('reports the online peak since the last read', async () => {
-        const other = await makeRunner('desk');
-        await connect();
-        const sock2 = await connect(other);
-        sock2.close();
-        expect(takeRunnersOnlinePeak()).toBe(2);
-        expect(takeRunnersOnlinePeak()).toBe(1);
     });
 });
 
@@ -521,7 +511,6 @@ describe('across replicas: presence', () => {
         await until(() => isRunnerOnline(runner.id), 'mirror');
         expect(onlineRunnerIds()).toContain(runner.id);
         expect(runnerInfo(runner.id)).toEqual({ os: 'win32', capabilities: caps });
-        expect(takeRunnersOnlinePeak()).toBe(1);
     });
     it('e2) a mirrored row an older runner wrote reads with every Wave 11 field filled', async () => {
         await setRunner(runner.id, { status: 'online', connected_replica: peer.id, os: 'linux', capabilities: { claude: true, logged_in: { gh: false } } });

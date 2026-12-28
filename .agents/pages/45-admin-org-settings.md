@@ -14,7 +14,7 @@ the org-level tabs that used to live in Settings (Shared Secrets, Model Registry
 - **Organisation name** (required, ≤ 200; trimmed on save). Shown on the sign-in page and the Preferences header.
 - **Scheduling timezone**: an Autocomplete over `Intl.supportedValuesOf('timeZone')`, plus the saved zone when V8's canonical list lacks it (`UTC`, `Asia/Kolkata`). Scheduled workflows fire on this clock; saving a new zone re-times every schedule's next run on the server.
 - **Save** is disabled until a field differs from the saved value (and while the name is blank or a save is pending). Only the changed fields are sent (`PATCH /api/settings`); the reply replaces the `['settings']` cache, so the form is clean again and "Org settings saved." shows. A refusal (e.g. 400 `Unknown IANA time zone`) shows in an error alert and keeps the edit.
-- Deliberately absent: licence (Admin → License), SSO and local login (Admin → SSO), `public_url` (nothing reads or writes it yet).
+- Deliberately absent: SSO and local login (Admin → SSO), `public_url` (nothing reads or writes it yet).
 - The API audits a real change as `org.update` with `{ field: { from, to } }`; a no-op save writes nothing.
 
 ## `/admin/secrets` — Shared secrets (`SharedSecretsTab`)

@@ -5,7 +5,7 @@ origin, plus Postgres. The AI agents and git never run on the server. Each perso
 **`atlas-runner`** on their own machine, and it runs their Tasks with their own git, `gh` (or `glab` for GitLab) and
 Claude Code / Copilot logins.
 
-This guide covers the server (install, first boot, SSO, licence), connecting runners, and upgrades and
+This guide covers the server (install, first boot, SSO), connecting runners, and upgrades and
 backups. The everyday app is described in the [user guide](README.md).
 
 ---
@@ -49,7 +49,7 @@ installs it from the Marketplace. Then the checklist's **New Task** opens a Task
 selected; write a one-line goal and submit. *You should see* the Task go from Queued to In review with
 a pull request (or a pushed branch on a host without pull requests) linked on the Task, and the
 checklist's first four steps ticked. As the org admin you also see the organisation steps (single
-sign-on, licence, a git credential); the card hides itself only when those are done too, or when you
+sign-on, a git credential); the card hides itself only when those are done too, or when you
 hide it.
 
 ## 1. What you need
@@ -59,8 +59,7 @@ Only want to look around first? [`trial.md`](trial.md) starts a throwaway demo w
 - A Linux host with Docker Engine 24+ and Docker Compose v2.
 - A DNS name and a TLS-terminating ingress or load balancer (nginx, Traefik, an ALB, …) in front of
   the container. Atlas speaks plain HTTP on one port and expects TLS to end in front of it.
-- Outbound HTTPS from the server to your identity provider (for SSO) and, for online licences, to the
-  License Portal.
+- Outbound HTTPS from the server to your identity provider (for SSO).
 - On each developer machine: Node.js 22 or newer, git, and the AI CLIs they use (`claude`, `copilot`,
   or Ollama), already logged in. `gh` logged in if workflows open pull requests on GitHub; `glab` logged in for GitLab repos that have no
   server credential (see [GitLab](#gitlab)).
@@ -90,7 +89,6 @@ Fill in `deploy/.env`:
 | `ATLAS_GITHUB_HOST` | Optional. `github.com` (default), or the hostname of one GitHub Enterprise Server, for example `github.example.com`. See [GitHub Enterprise Server](#github-enterprise-server). |
 | `ATLAS_GITLAB_HOST` | Optional. `gitlab.com` (default), or the hostname of one self-managed GitLab, for example `gitlab.example.com`. Must differ from `ATLAS_GITHUB_HOST`. See [GitLab](#gitlab). |
 | `ATLAS_BITBUCKET_DC_HOST` | Optional. The hostname of one Bitbucket Data Center, for example `bitbucket.example.com` (no context path). Must differ from the GitHub and GitLab hosts. Unset: Data Center URLs are generic. Bitbucket Cloud needs no setting. See [Bitbucket](#bitbucket). |
-| `ATLAS_LICENSE`, `ATLAS_LICENSE_PORTAL_URL` | Optional. See [Licence](#5-licence). |
 
 > **Keep `ATLAS_MASTER_KEY` with your database backups.** Without it, a restored database cannot
 > decrypt any stored secret. Never change it on a running install.
@@ -119,8 +117,8 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env logs atlas | 
 ```
 
 Open `https://atlas.acme.com/setup` and enter the token. The wizard creates the first **org admin**
-(a break-glass email + password account), the organisation name and timezone, and optionally the
-licence and SSO. After setup, `/setup` is closed and the token no longer works. The token is derived from
+(a break-glass email + password account), the organisation name and timezone, and optionally
+SSO. After setup, `/setup` is closed and the token no longer works. The token is derived from
 `ATLAS_MASTER_KEY` and the install, so a restart before setup is finished prints the same token.
 
 Keep the break-glass account even after SSO works: it is how an admin signs in if the identity
@@ -138,8 +136,7 @@ Atlas signs people in with any OpenID Connect provider (Entra ID, Okta, Google W
    `/setup` wizard. To change them later, an org admin uses **Admin → SSO** (`/admin/sso`; leaving the
    client secret blank keeps the stored one). Turning local (password) sign-in off has no UI yet: send
    `PUT /api/admin/sso` with `local_login_enabled: false`; it is refused until SSO is configured.
-3. The login page now shows **Sign in with SSO**. The first sign-in creates the user (it needs a free
-   licence seat). Members of the admin group become org admins; everyone else is a member.
+3. The login page now shows **Sign in with SSO**. The first sign-in creates the user. Members of the admin group become org admins; everyone else is a member.
 
 ### Groups
 
@@ -256,32 +253,23 @@ SCIM 2.0 lets the IdP create, update and deactivate people and push groups as te
 
 ### What it does
 
-- A created person is a **member** and takes a licence seat at once, before their first sign-in (a create with no free seat fails with 409). Role changes stay in Atlas (the admin group).
+- A created person is a **member** at once, before their first sign-in. Role changes stay in Atlas (the admin group).
 - **A group pushed from the IdP becomes a team** whose IdP group is the group's Object ID (Entra) or name (Okta). Pushing adds members; it never changes a role. Members who are not yet provisioned, or who are break-glass accounts, are skipped. Removing a group from the push unmaps the team (**IdP group** cleared) but keeps the team, its projects and people.
-- **Deactivating a person** (unassign, or `active: false`) in the same request: signs them out, pauses their terminals (kept on disk, not stopped, so nothing is pushed in their name), revokes their runners, refuses their run and terminal tokens, closes their live streams and frees their seat. Agent runs they had already started finish. If a step fails, Atlas answers with an error so the IdP retries, and the retry finishes it.
-- **Reactivating** (assign again, or `active: true`) works from the IdP, and from **Admin → Users**. Either way it needs a free seat (409 without one).
+- **Deactivating a person** (unassign, or `active: false`) in the same request: signs them out, pauses their terminals (kept on disk, not stopped, so nothing is pushed in their name), revokes their runners, refuses their run and terminal tokens and closes their live streams. Agent runs they had already started finish. If a step fails, Atlas answers with an error so the IdP retries, and the retry finishes it.
+- **Reactivating** (assign again, or `active: true`) works from the IdP, and from **Admin → Users**.
 - **A person who already signed in by SSO** is linked, not duplicated, when the IdP first pushes them: Atlas matches the pushed primary email to an account with no SCIM link and no password. This covers Entra, whose `userName` is the UPN rather than the email.
 - Every SCIM change is in **Admin → Audit log** as System, with `via: scim`.
 
 Known limits:
 
-- SCIM **does not check the allowed email domains** when it creates a person (SSO sign-in does). Anyone you assign in the IdP gets an account and a seat; scope your IdP assignments accordingly.
+- SCIM **does not check the allowed email domains** when it creates a person (SSO sign-in does). Anyone you assign in the IdP gets an account; scope your IdP assignments accordingly.
 - After a group is **removed** (DELETE), its team keeps its name, so pushing the same group again answers 409 until an admin sets **IdP group** on that team in **Admin → Teams**.
 - There is no throttle on failed SCIM tokens; the token carries 256 bits.
 
-## 5. Licence
+## 5. Cost
 
-The licence sets the number of seats (active people) and the expiry date. Without one, Atlas lets
-the people who already exist keep signing in, but nobody new can join.
-
-- **Install or renew:** upload the licence in **Admin → License** (or give it at `/setup`, or set
-  `ATLAS_LICENSE` in `deploy/.env`; an env licence is applied at boot only when it is newer than the
-  installed one).
-- **Online licences** check in once a day with the License Portal when `ATLAS_LICENSE_PORTAL_URL` is
-  set. Offline installs leave it empty and upload renewals by hand. **Admin → License → Export usage
-  report** produces the file your vendor may ask for.
-- **Expiry:** after the expiry date a grace period starts (a banner warns everyone); after grace Atlas
-  is read-only: no new workflow runs, terminals or runner jobs until a renewed licence is uploaded.
+Atlas is free: there are no licence keys, no limit on people and no usage reporting. The only running
+cost is what your AI CLI logins bill you for ([budgets](README.md) can cap that).
 
 ## 6. Connecting runners
 
@@ -696,7 +684,6 @@ the new host.
 | The container exits at start with a master key error | `ATLAS_MASTER_KEY` is missing or not base64 of 32 bytes. |
 | Every save fails with "Cross-origin request rejected" | `ATLAS_PUBLIC_URL` does not match the address in the browser (scheme, host and port must match). |
 | SSO returns to the login page with an error | Check the redirect URI, the allowed domains, and that the IdP sends a verified email. The server log has the reason. |
-| "No seat available" at sign-in | The licence is full: deactivate someone in Admin → Users or raise the seat count. |
 | Tasks stay queued and `/queue` says why (no runner online / runner busy / missing CLI / GitHub CLI not logged in / GitLab CLI not logged in) | Fix what it names on the Task owner's laptop, then restart `atlas-runner` so it re-probes its CLIs. |
 | A Task waits with "no runner labelled <x>" | Add the label to a runner on Admin → Runners, or remove it from the workflow's Start step. |
 | The runner says "update your runner" | Re-run the `npm i -g …` line from My runners. |

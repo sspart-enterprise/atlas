@@ -13,7 +13,6 @@ import { asAgentRun } from '../services/agents.js';
 import { db } from '../db/kysely-client.js';
 import { replicaId } from '../services/replica.js';
 import { ApiError } from '../utils/errors.js';
-import { assertLicenseWritable } from '../services/license.js';
 import { assertWithinBudget } from '../services/budgets.js';
 import { executionMode, userRunner } from '../services/runner-exec.js';
 import { type ApiErrorBody, type IssueType, type RunStatus } from '@atlas/shared';
@@ -49,7 +48,6 @@ export async function runRoutes(app: FastifyInstance) {
     // through a workflow: that is what provisions the worktree, routes the
     // result, and delivers the PR.
     app.post('/api/run', async (req, reply) => {
-        assertLicenseWritable();
         const { agent_id, issue_type, issue_id, project_id } = RunBodySchema.parse(req.body ?? {});
 
         if (!agent_id) {

@@ -28,7 +28,6 @@ const ADMIN_NAV_ITEMS = [
     { key: 'admin-secrets', icon: 'token', label: 'Shared secrets', path: '/admin/secrets' },
     { key: 'admin-models', icon: 'memory', label: 'Model registry', path: '/admin/models' },
     { key: 'admin-audit', icon: 'history', label: 'Audit log', path: '/admin/audit' },
-    { key: 'admin-license', icon: 'key', label: 'License', path: '/admin/license' },
 ];
 
 /**

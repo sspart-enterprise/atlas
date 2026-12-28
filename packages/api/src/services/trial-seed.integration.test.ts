@@ -8,10 +8,6 @@ import { TEST_USER_ID, ensureTestSession } from '../../tests/_auth.js';
 import { runSeed } from '../db/seed.js';
 import { seedTrial } from './trial-seed.js';
 
-vi.mock('./license-key.js', async () => ({
-    LICENSE_PUBLIC_KEY_PEM: (await import('../../tests/_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
-}));
-
 // Nothing is mocked: real git, the real engine and the simulated agents, as a
 // trial runs them. One seed is shared by every test, because each seed starts a
 // real run and a second one would race the next test's TRUNCATE.

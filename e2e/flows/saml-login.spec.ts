@@ -8,8 +8,8 @@ import { resetSso, ssoPerson } from '../helpers/sso.js';
 // on Admin → SSO from the fake IdP's metadata (6097); a signed-out browser
 // follows Sign in with SSO through the IdP's signed response to the ACS and
 // lands on / signed in, in the team mapped to its IdP group.
-// Grace exists beforehand with no password (ssoPerson): the e2e install has
-// one seat, so SAML links her by email rather than creating her.
+// Grace exists beforehand with no password (ssoPerson), so SAML links her by
+// email rather than creating her.
 
 const EMAIL = 'grace@e2e.atlas';
 let idp: FakeSamlIdp;

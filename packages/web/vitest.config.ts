@@ -244,9 +244,9 @@ export default defineConfig({
             // 2026-10-28 (post Enterprise P0-P5). The enterprise landings had
             // dropped the package below its own gate (stmts 95.98 / branches
             // 91.90 / funcs 94.71 / lines 97.06). Behavioural tests for the
-            // enterprise pages (Setup, Login, Admin Users/License, Runners,
+            // enterprise pages (Setup, Login, Admin Users, Runners,
             // Connect runner, Members tab, RunnerPicker, the runner folder
-            // picker in the terminal dialogs, auth/licence/runner hooks), an
+            // picker in the terminal dialogs, auth/runner hooks), an
             // App.routes test that walks every lazy route, and gap-fills
             // across dashboard, analytics, workflows, projects, diff, terminal
             // and settings. Measured on a clean run of 377 files / 5047 tests:

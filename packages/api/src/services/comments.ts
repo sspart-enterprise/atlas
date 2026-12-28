@@ -7,7 +7,6 @@ import { eventsLog } from './events-log.js';
 import { broadcastSSE } from '../routes/events.js';
 import { itemScope } from './sse-streams.js';
 import { recordRunEvent } from './workflow-run-events.js';
-import { isLicenseWritable } from './license.js';
 
 const RESUME_DETAIL = 'resumed_by_owner_reply';
 
@@ -182,9 +181,7 @@ export const commentsService = {
                 },
                 trx
             );
-            // A read-only install keeps the reply but resumes
-            // nothing; the run waits for a Resume after a new licence.
-            if (data.author === 'owner' && isLicenseWritable()) {
+            if (data.author === 'owner') {
                 resumedRunId = await claimParkedWorkflowRun(trx, data.issue_id, type);
             }
             return row;

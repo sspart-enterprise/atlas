@@ -81,7 +81,6 @@ describe('Login', () => {
         ['deactivated', 'Your account is deactivated. Contact your Atlas admin.'],
         ['oidc_failed', SSO_FIX],
         ['sso_failed', SSO_FIX],
-        ['no_seat', 'No seat available. Your Atlas admin can free one in Admin → Users or add seats in Admin → Licence.'],
     ])('renders the %s error copy', async (code, copy) => {
         renderLogin({}, `/login?error=${code}`);
         expect(await screen.findByText(copy)).toBeInTheDocument();

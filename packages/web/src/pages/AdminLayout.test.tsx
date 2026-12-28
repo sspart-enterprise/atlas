@@ -37,7 +37,6 @@ describe('AdminLayout', () => {
             ['Shared secrets', '/admin/secrets'],
             ['Model registry', '/admin/models'],
             ['Audit log', '/admin/audit'],
-            ['License', '/admin/license'],
         ];
         expect(screen.getAllByRole('tab').map((t) => t.getAttribute('href'))).toEqual(sections.map(([, p]) => p));
         for (const [label, path] of sections) {

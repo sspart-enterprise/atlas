@@ -114,9 +114,9 @@ test('Admin hub: the section tabs move with the arrow keys and open with Enter',
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/admin\/users$/);
     await page.keyboard.press('End');
-    await expect(tabs.getByRole('tab', { name: 'License' })).toBeFocused();
+    await expect(tabs.getByRole('tab', { name: 'Audit log' })).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/admin\/license$/);
+    await expect(page).toHaveURL(/\/admin\/audit$/);
 });
 
 test('Admin dialogs: Add user, New team, Add budget, runner Edit', async ({ page }) => {

@@ -1,14 +1,8 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as UsersModule from './users.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
-import { testLicense } from '../../tests/_license.js';
-import { installLicense, loadLicense } from './license.js';
 import { provisionSsoUser, SsoLoginError, type ISsoIdentity } from './sso-provision.js';
 import { createUser, type UserRow } from './users.js';
-
-vi.mock('./license-key.js', async () => ({
-    LICENSE_PUBLIC_KEY_PEM: (await import('../../tests/_license.js')).TEST_LICENSE_PUBLIC_KEY_PEM,
-}));
 
 // A hook run right after provisionSsoUser reads the email's row, so a test can
 // change the database between that read and the conditional write (the races
@@ -46,8 +40,6 @@ const userByEmail = (email: string) => testDb.selectFrom('users').selectAll().wh
 beforeEach(async () => {
     await truncateAll();
     hook.afterEmailRead = null;
-    await installLicense(testLicense({ seats: 10 }), { user_id: null, ip: null }, 'upload');
-    await loadLicense();
     await testDb.insertInto('teams').values({ id: 'team-eng', name: 'Eng', idp_group: 'engineering' }).execute();
 });
 afterAll(async () => {
@@ -84,25 +76,18 @@ describe('provisionSsoUser (Wave 7 Task 2)', () => {
         expect(await refusal(oidc)).toEqual({ code: 'oidc_failed', message: 'account is linked to another identity' });
     });
 
-    it('d) refuses a disallowed domain, a deactivated person and a new person with no seat', async () => {
+    it('d) refuses a disallowed domain and a deactivated person', async () => {
         expect(await refusal({ ...saml, email: 'x@evil.io' })).toEqual({ code: 'domain_not_allowed', message: 'email domain not allowed: evil.io' });
         expect(await refusal({ ...saml, email: 'no-at-sign' })).toEqual({ code: 'domain_not_allowed', message: 'email domain not allowed: (none)' });
         // Allowed domains compare case-insensitively.
         await expect(provisionSsoUser({ ...saml, email: 'ada@EXAMPLE.com' }, { ...policy, allowedDomains: ['Example.COM'] })).resolves.toBeTruthy();
         await truncateAll();
-        await installLicense(testLicense({ seats: 10 }), { user_id: null, ip: null }, 'upload');
-        await loadLicense();
         const ada = await createUser({ email: 'ada@example.com', display_name: 'Ada', org_role: 'member' });
         await testDb.updateTable('users').set({ status: 'deactivated' }).where('id', '=', ada.id).execute();
         expect(await refusal(saml)).toEqual({ code: 'deactivated', message: 'user is deactivated' });
         // Linked already, then deactivated: matched by subject, still refused.
         await testDb.updateTable('users').set({ saml_subject: saml.subject }).where('id', '=', ada.id).execute();
         expect(await refusal(saml)).toEqual({ code: 'deactivated', message: 'user is deactivated' });
-        await installLicense(testLicense({ seats: 1 }), { user_id: null, ip: null }, 'upload');
-        await loadLicense();
-        await createUser({ email: 'bo@example.com', display_name: 'Bo', org_role: 'member' });
-        expect(await refusal({ ...saml, subject: 'cy', email: 'cy@example.com' })).toEqual({ code: 'no_seat', message: 'no seat available' });
-        expect(await userByEmail('cy@example.com')).toBeUndefined();
     });
 
     it('e) groups null leaves teams and role alone; [] removes mapped teams and demotes', async () => {
@@ -185,8 +170,6 @@ describe('provisionSsoUser (Wave 7 Task 2)', () => {
         expect((await provisionSsoUser(saml, policy)).user.id).toBe(winner?.id);
 
         await truncateAll();
-        await installLicense(testLicense({ seats: 10 }), { user_id: null, ip: null }, 'upload');
-        await loadLicense();
         hook.afterEmailRead = async () => {
             await createUser({ email: 'ada@example.com', display_name: 'Ada', org_role: 'member' });
         };

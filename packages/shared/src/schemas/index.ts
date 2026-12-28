@@ -435,12 +435,6 @@ export const SetupSchema = z.object({
     org_name: z.string().trim().min(1).max(200),
     scheduling_timezone: TimeZoneSchema,
     oidc: SsoConfigSchema.optional(),
-    license: z.string().trim().min(1).max(20_000).optional(),
-});
-
-/** PUT /api/admin/license — the signed licence token (file contents or pasted key). */
-export const LicenseUploadSchema = z.object({
-    license: z.string().trim().min(1).max(20_000),
 });
 
 /** POST /api/auth/password — the signed-in person replaces their own password. */

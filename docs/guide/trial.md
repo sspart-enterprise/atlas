@@ -11,7 +11,7 @@ called, and nothing leaves your machine.
 - About 4 GB of free memory.
 - Port 8080 free (or see [Troubleshooting](#troubleshooting)).
 
-No runner, no AI key, no GitHub account and no licence.
+No runner, no AI key, and no GitHub account.
 
 ## Start it
 
@@ -29,7 +29,7 @@ take seconds. When the server is ready, the log prints a line like this:
 ```
 
 Open that link. The setup token is already filled in. Create your account with any email and a
-password of 12 or more characters, and skip the License and Single sign-on steps.
+password of 12 or more characters, then name your organisation.
 
 ## What you will see
 
@@ -45,7 +45,6 @@ password of 12 or more characters, and skip the License and Single sign-on steps
 ## What the trial is not
 
 - Simulated agents write no code and open no pull request.
-- One user: without a licence only the account you create can sign in.
 - This machine only: the port is published on 127.0.0.1, and the server refuses to start in trial
   mode with any public URL other than localhost.
 - Not for real repositories or secrets. The master key is generated on first start and kept in the

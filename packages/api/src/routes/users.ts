@@ -22,7 +22,7 @@ const AuditQuerySchema = z
     })
     .refine((q) => !q.from || !q.to || Date.parse(q.from) < Date.parse(q.to), { message: 'from must be before to', path: ['to'] });
 
-// Admin → Users & seats, Admin → Audit log, Project Detail → Members.
+// Admin → Users, Admin → Audit log, Project Detail → Members.
 // Access rules live in services/authz-routes.ts.
 export async function usersRoutes(app: FastifyInstance) {
     // People pickers (Task owner, project members): every active person.

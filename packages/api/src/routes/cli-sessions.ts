@@ -30,7 +30,6 @@ import {
 } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';
 import { requireOrgAdmin, requireUser } from '../services/principal.js';
-import { assertLicenseWritable } from '../services/license.js';
 import { assertWithinBudget } from '../services/budgets.js';
 import { credentialsService } from '../services/credentials.js';
 import { projectsService } from '../services/projects.js';
@@ -356,7 +355,6 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
         const user = requireUser(req);
         // Local mode opens the PTY on the API host itself: org admins only, as for a standalone terminal.
         if (executionMode() !== 'runner') requireOrgAdmin(req);
-        assertLicenseWritable();
         const body = CliSessionCreateSchema.parse(req.body);
         await assertWithinBudget({ userId: user.id, projectId: body.project_id });
         const project = await projectsService.get(body.project_id);
@@ -685,7 +683,6 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
         '/api/cli/sessions/standalone',
         async (req: FastifyRequest, reply: FastifyReply) => {
             const user = requireUser(req);
-            assertLicenseWritable();
             const body = CliSessionStandaloneCreateSchema.parse(req.body);
             await assertWithinBudget({ userId: user.id, projectId: null });
 
@@ -852,7 +849,6 @@ export async function cliSessionsRoutes(app: FastifyInstance): Promise<void> {
 
     // RESUME
     app.post('/api/cli/sessions/:id/resume', async (req: FastifyRequest, reply: FastifyReply) => {
-        assertLicenseWritable();
         const id = (req.params as { id: string }).id;
         const session = await loadSession(id);
         if (!session) return reply.status(404).send({ error: 'session not found', kind: 'not_found' });

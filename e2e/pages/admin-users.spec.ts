@@ -2,24 +2,24 @@ import { execFileSync } from 'node:child_process';
 import { test, expect } from '@playwright/test';
 import { E2E_ADMIN } from '../global-setup.js';
 
-// Atlas Enterprise P2 (Admin → Users & seats, Admin → Audit log).
-// The e2e install is unlicensed: one seat, already taken by the admin, so
-// adding a person is refused with the seat message.
+// Atlas Enterprise P2 (Admin → Users, Admin → Audit log).
 
 test.describe('Admin area', () => {
-    test('Users lists the admin, and adding someone needs a free seat', async ({ page }) => {
+    test('Users lists the admin, and adds and deactivates a person', async ({ page }) => {
         await page.goto('/', { waitUntil: 'load' });
         await page.getByTestId('nav-item-admin').click();
         await page.getByRole('tab', { name: 'Users' }).click();
         await expect(page).toHaveURL(/\/admin\/users$/);
         await expect(page.getByTestId(`user-row-${E2E_ADMIN.email}`)).toBeVisible();
-        await expect(page.getByText(/seats in use/)).toBeVisible();
 
+        const email = `newcomer-${Date.now()}@e2e.atlas`;
         await page.getByRole('button', { name: 'Add user' }).click();
-        await page.getByLabel('Email').fill('newcomer@e2e.atlas');
+        await page.getByLabel('Email').fill(email);
         await page.getByLabel('Name').fill('Newcomer');
         await page.getByRole('dialog').getByRole('button', { name: 'Add user' }).click();
-        await expect(page.getByText(/No seat available/)).toBeVisible();
+        const row = page.getByTestId(`user-row-${email}`);
+        await row.getByRole('button', { name: 'Deactivate' }).click();
+        await expect(row.getByRole('button', { name: 'Reactivate' })).toBeVisible();
     });
 
     test('Audit log shows sign-ins and filters by action', async ({ page }) => {

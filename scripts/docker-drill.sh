@@ -10,9 +10,7 @@
 #   DRILL_SKIP_BUILD=1 scripts/docker-drill.sh install   # one step, prebuilt images
 #
 # Env: DRILL_PORT (18090), DRILL_HA_PORT (18092), DRILL_TRIAL_PORT (18091), DRILL_NEW_REF (HEAD), DRILL_OLD_REF (a75d720, the
-# P3 commit: migrations 001-003, so the upgrade applies 004/005),
-# DRILL_LICENSE_PEM (~/.atlas-license-dev/license-dev-private.pem; the licence
-# check is skipped without it). Images build from `git archive <ref>`, so the
+# P3 commit: migrations 001-003, so the upgrade applies 004/005). Images build from `git archive <ref>`, so the
 # working tree (and its uncommitted changes) is never used or touched.
 # Works in Git Bash; needs docker, curl, openssl.
 set -u
@@ -23,7 +21,6 @@ TPORT=${DRILL_TRIAL_PORT:-18091}
 HAPORT=${DRILL_HA_PORT:-18092}
 NEW_REF=${DRILL_NEW_REF:-HEAD}
 OLD_REF=${DRILL_OLD_REF:-a75d720}
-PEM=${DRILL_LICENSE_PEM:-$HOME/.atlas-license-dev/license-dev-private.pem}
 PROJECT=atlas-drill
 NEW_IMAGE=atlas-drill:new
 OLD_IMAGE=atlas-drill:old
@@ -172,16 +169,6 @@ drill_install() {
     login
     populate DRL
     verify_data DRL
-    if [ -f "$PEM" ]; then
-        local lic
-        lic=$(docker run -i --rm --entrypoint sh "$NEW_IMAGE" -c \
-            'cat > /tmp/k.pem && cd /app/packages/api && node_modules/.bin/tsx src/scripts/sign-dev-license.ts /tmp/k.pem 5 30 offline' < "$PEM" | tail -n1)
-        json="{\"license\":\"$lic\"}"
-        check "upload licence" 200 "$(api PUT /api/admin/license "$json")"
-        grep -q '"seats":5' "$WORK/body" && pass "licence active with 5 seats" || fail "licence status: $(body | head -c 300)"
-    else
-        echo "  SKIP  licence upload (no $PEM)"
-    fi
     local code ctype
     code=$(curl -s -o "$WORK/runner.tgz" -w '%{http_code} %{content_type}' "$BASE/runner/atlas-runner.tgz")
     check "GET /runner/atlas-runner.tgz" "200 application/gzip" "$code"

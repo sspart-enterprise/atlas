@@ -124,7 +124,7 @@ export function AdminAudit() {
             <PageHeader
                 icon="history"
                 title="Audit log"
-                subtitle="Sign-ins, people and membership changes, secrets, licences and runs. Nothing here can be edited or deleted."
+                subtitle="Sign-ins, people and membership changes, secrets and runs. Nothing here can be edited or deleted."
             />
             <AdminLogStreaming />
             <Box

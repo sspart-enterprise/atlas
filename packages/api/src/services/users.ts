@@ -6,7 +6,6 @@ import { db } from '../db/kysely-client.js';
 import type { DB, UsersTable } from '../db/types.js';
 import { ApiError } from '../utils/errors.js';
 import { auditFrom } from './audit.js';
-import { seatAvailable } from './license.js';
 import { hashPassword } from './passwords.js';
 import { deleteUserSessions } from './sessions.js';
 import { refreshStreamScopes } from './sse-streams.js';
@@ -94,7 +93,7 @@ export async function listUsers(opts: { activeOnly: boolean }): Promise<UserRow[
 /**
  * Admin → Users "Add user". With a password it is a local account;
  * without one it waits for the person's first SSO login, which links it by
- * verified email. Takes a seat, under the same row lock as JIT.
+ * verified email.
  */
 export async function adminCreateUser(
     req: FastifyRequest,
@@ -102,22 +101,13 @@ export async function adminCreateUser(
 ): Promise<UserRow> {
     if (await findUserByEmail(input.email)) throw new ApiError('conflict', 'A user with that email already exists', 409);
     const passwordHash = input.password ? await hashPassword(input.password) : null;
-    const user = await db.transaction().execute(async (trx) => {
-        await sql`SELECT id FROM org_settings WHERE id = 1 FOR UPDATE`.execute(trx);
-        if (!(await seatAvailable(trx))) {
-            throw new ApiError('conflict', 'No seat available: deactivate someone or add seats to the licence', 409);
-        }
-        return createUser(
-            {
-                email: input.email,
-                display_name: input.display_name,
-                org_role: input.org_role,
-                password_hash: passwordHash,
-                // The admin knows it: the person picks their own at first sign-in.
-                must_change_password: passwordHash !== null,
-            },
-            trx,
-        );
+    const user = await createUser({
+        email: input.email,
+        display_name: input.display_name,
+        org_role: input.org_role,
+        password_hash: passwordHash,
+        // The admin knows it: the person picks their own at first sign-in.
+        must_change_password: passwordHash !== null,
     });
     await auditFrom(req, 'user.create', { type: 'user', id: user.id }, {
         email: user.email,
@@ -155,8 +145,8 @@ async function assertManagerFits(trx: Executor, userId: string, managerId: strin
 /**
  * Role change and (de)activation. Deactivating ends the person's access at
  * once, on every replica: sessions, open terminals, runners and open streams
- * (their run and terminal tokens are refused by `loadSubject`), and frees
- * their seat; their history and Tasks stay. Reactivating takes a seat again.
+ * (their run and terminal tokens are refused by `loadSubject`); their history
+ * and Tasks stay.
  * The last active admin cannot be demoted or deactivated, so the install never
  * locks itself out. `actor` is null for SCIM, which acts for no one.
  */
@@ -192,9 +182,6 @@ export async function adminUpdateUser(
         }
         if (patch.status === 'deactivated' && id === actor?.id) {
             throw new ApiError('conflict', 'You cannot deactivate yourself', 409);
-        }
-        if (patch.status === 'active' && prior.status !== 'active' && !(await seatAvailable(trx))) {
-            throw new ApiError('conflict', 'No seat available: deactivate someone or add seats to the licence', 409);
         }
         if (patch.manager_id) await assertManagerFits(trx, id, patch.manager_id);
         const next = await trx

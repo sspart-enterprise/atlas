@@ -1,5 +1,5 @@
 /**
- * The session, licence and runner hooks (Atlas Enterprise): what they fetch
+ * The session and runner hooks (Atlas Enterprise): what they fetch
  * and what each mutation leaves in the cache for the rest of the app.
  */
 import type { ReactNode } from 'react';
@@ -18,7 +18,6 @@ import {
     useLogout,
     useSetupStatus,
 } from './useAuth.js';
-import { useLicenseStatus, useUploadLicense } from './useLicense.js';
 import { useRunnerMode, useRunners } from './useRunners.js';
 
 const BASE = 'http://localhost:3000/api';
@@ -74,22 +73,6 @@ describe('useAuth', () => {
         );
         expect(qc.getQueryData(['setup', 'status'])).toEqual({ needs_setup: false });
         expect(qc.getQueryData(CURRENT_USER_KEY)).toEqual(ada);
-    });
-});
-
-describe('useLicense', () => {
-    it('reads the status and replaces it with what an upload returns', async () => {
-        const before = { banner: null, read_only: false, expires_at: null, grace_ends_at: null, detail: null };
-        const after = { ...before, expires_at: '2027-01-31T00:00:00.000Z' };
-        server.use(
-            http.get(`${BASE}/license`, () => HttpResponse.json(before)),
-            http.put(`${BASE}/admin/license`, () => HttpResponse.json(after)),
-        );
-        const { wrapper } = setup();
-        const { result } = renderHook(() => ({ s: useLicenseStatus(), up: useUploadLicense() }), { wrapper });
-        await waitFor(() => expect(result.current.s.data).toEqual(before));
-        await act(() => result.current.up.mutateAsync('key'));
-        await waitFor(() => expect(result.current.s.data).toEqual(after));
     });
 });
 

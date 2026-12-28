@@ -569,7 +569,7 @@ export async function projectsRoutes(app: FastifyInstance) {
                 await auditFrom(req, 'workflow.start', { type: 'workflow_run', id: runId }, { workflow_id: workflow.id, item_id: null });
                 return reply.status(202).send({ run_id: runId, workflow_id: workflow.id });
             } catch (err) {
-                // The read-only licence guard answers 403, not a spawn failure.
+                // An ApiError carries its own status; it is not a spawn failure.
                 if (err instanceof ApiError) throw err;
                 return reply.status(500).send({
                     error: 'Failed to spawn AI-readiness run',

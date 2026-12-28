@@ -140,8 +140,6 @@ export interface OrgSettingsTable {
     org_name: Str;
     public_url: StrN;
     scheduling_timezone: Str;
-    license: StrN;
-    license_status: StrN;
     install_id: StrN;
     oidc_issuer: StrN;
     oidc_client_id: StrN;

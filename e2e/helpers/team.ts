@@ -2,10 +2,8 @@ import { randomBytes, createHash } from 'node:crypto';
 import type { Browser } from '@playwright/test';
 import { sql } from './db.js';
 
-// Atlas Enterprise P2: more people than the e2e admin. The e2e install is
-// unlicensed (one seat, the admin's), so Admin → Users refuses to add anyone
-// and the dev licence's signing key is not in the repo. Colleagues are seeded
-// straight into the DB with a live session instead; everything they then do
+// Atlas Enterprise P2: more people than the e2e admin. Colleagues are
+// seeded straight into the DB with a live session; everything they then do
 // goes through the real UI and API.
 
 export interface Person {
@@ -38,7 +36,7 @@ export function signedInAs(browser: Browser, person: Pick<Person, 'token'>) {
     });
 }
 
-/** Hand the seats back: later specs read the install's seat count. */
+/** Deactivate them, so later specs see only the people they seeded. */
 export function retire(...people: Array<Pick<Person, 'id'>>) {
     if (people.length === 0) return;
     sql(`UPDATE users SET status = 'deactivated' WHERE id IN (${people.map((p) => `'${p.id}'`).join(', ')})`);
