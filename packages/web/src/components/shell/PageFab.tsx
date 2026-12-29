@@ -11,20 +11,24 @@ import { useIsMobile } from '../../hooks/useIsMobile.js';
 export function PageFab({ onClick, label, icon = 'add' }: { onClick: () => void; label: string; icon?: string }) {
     if (!useIsMobile()) return null;
     return (
-        <Box
-            data-testid="page-fab"
-            sx={{
-                position: 'fixed',
-                right: 16,
-                bottom: `calc(${MOBILE_SHELL.fabBottomOffset}px + env(safe-area-inset-bottom))`,
-                zIndex: (t) => t.zIndex.appBar - 1,
-                borderRadius: '8px',
-                boxShadow: COLOR.shadow.lg,
-            }}
-        >
-            <SspartButton size="large" icon={iconFor(icon)} onClick={onClick}>
-                {label}
-            </SspartButton>
-        </Box>
+        <>
+            {/* Room to scroll the page's end clear of the button. */}
+            <Box data-testid="page-fab-space" sx={{ height: 60 }} />
+            <Box
+                data-testid="page-fab"
+                sx={{
+                    position: 'fixed',
+                    right: 16,
+                    bottom: `calc(${MOBILE_SHELL.fabBottomOffset}px + env(safe-area-inset-bottom))`,
+                    zIndex: (t) => t.zIndex.appBar - 1,
+                    borderRadius: '8px',
+                    boxShadow: COLOR.shadow.lg,
+                }}
+            >
+                <SspartButton size="large" icon={iconFor(icon)} onClick={onClick}>
+                    {label}
+                </SspartButton>
+            </Box>
+        </>
     );
 }

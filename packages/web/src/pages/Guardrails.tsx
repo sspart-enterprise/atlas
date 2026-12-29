@@ -19,7 +19,6 @@ import { GuardrailRightRail } from './guardrails/GuardrailRightRail.js';
 import { GuardrailModal } from './guardrails/GuardrailModal.js';
 import { GuardrailScriptsTab } from './guardrails/GuardrailScriptsTab.js';
 import { useSetPageTitle } from '../components/shell/index.js';
-import { MOBILE_SHELL } from '../theme/tokens.js';
 import { relativeTime } from '../utils/time.js';
 import { PageHeader } from '../components/PageHeader.js';
 
@@ -237,11 +236,7 @@ export function Guardrails() {
                             position: 'sticky',
                             mt: 3,
                             mx: { xs: -1.5, md: -4 },
-                            bottom: {
-                                // Measured from main's bottom padding, which already clears the phone's tab bar with room to spare.
-                                xs: `${MOBILE_SHELL.bottomNavHeight - MOBILE_SHELL.fabBottomOffset}px`,
-                                md: 0,
-                            },
+                            bottom: 0,
                             bgcolor: COLOR.bg.elevated,
                             borderTop: `1px solid ${COLOR.border.base}`,
                             px: { xs: 1.5, md: 4 },
