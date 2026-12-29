@@ -30,7 +30,7 @@ The one help page, for everyone: which build this server runs (bug reports, supp
 
 ## Edge cases / quirks
 - The Licence row and the Credits logo are Atlas's Appropriate Legal Notices (AGPL section 0), and `NOTICE` term 1(b) names this page. Keep all of it: copyright, no warranty, the right to share, the licence link, and the attribution.
-- `NOTICE` term 1(c): "by SSPART" is visible on every page at every width without opening a menu. The sidebar shows it; the top bar takes over on phones and when the sidebar is collapsed (`AppShell.tsx`); `AuthCard` shows it with `LegalNotice` on /login, /setup and the forced password change. `e2e/a11y/every-route.spec.ts` checks every route.
+- `NOTICE` term 1(c): "by SSPART" is visible on every page at every width without opening a menu. The sidebar shows it; the top bar takes over on phones and when the sidebar is collapsed (`AppShell.tsx`); `components/Attribution.tsx` draws it: grey "by" and the full-colour logo, `/sspart.svg` on light and `/sspart-dark.svg` on dark. `AuthCard` shows it with `LegalNotice` on /login, /setup and the forced password change. `e2e/a11y/every-route.spec.ts` checks every route.
 
 ## Permissions / guards
 - Any signed-in user (`AuthGate`; API rule `user`).
