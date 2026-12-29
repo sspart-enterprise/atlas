@@ -242,6 +242,18 @@ inside them.
   it, and picking a real project is still one click for testing an agent
   against real code.
 
+## Amendment — 2026-12-29: the sample repo has what the fixtures describe
+
+The sample repo was one commit, while the shipped fixtures talked about diffs to
+review, failing checks, captures and documentation that were not in it. Several
+tests could not pass, and some passed for the wrong reason. The repo is now built
+from `services/test-sample-repo.ts`: commits with planted faults, checks that fail
+on purpose, and nothing that gives the faults away. A repo made by an older Atlas
+gets the commits it lacks. A template can also set up sub-tasks, a linked dev
+sub-task and comments, because half the agents start from one of those.
+`catalog-contract.test.ts` fails when a fixture names a file or commit the repo
+does not have.
+
 
 ## Amendment — 2026-11-11: the golden-set scorecard is stored and shown
 

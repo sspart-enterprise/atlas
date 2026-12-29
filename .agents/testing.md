@@ -124,15 +124,14 @@ Some api files are intentionally excluded from `coverage.include`:
 
 ## CI
 
-**Build only, since 2026-09-28.** The Owner removed `gate.yml` (typecheck, lint,
-unit, api coverage, PowerShell, e2e), `lighthouse.yml` and the bundle-budget step; every test suite is
-now local-only.
+One workflow, on GitHub-hosted runners only (a fork's pull request runs its own code). The browser suite,
+the real-runner tests and the load test stay local.
 
 | Workflow | Trigger | What it runs |
 |---|---|---|
-| `.github/workflows/build.yml` | push (main) · PR | types, lint, knip, secret scan, build, bundle budget; tests with coverage for `api`, `web`, and `shared` + `mcp` + `runner` |
+| `.github/workflows/build.yml` | push (main) · PR | types, lint, knip, secret scan, build, bundle budget; tests with coverage for `api`, `web`, and `shared` + `mcp` + `runner` · on Windows: the `shared` and `runner` tests, and the PowerShell script bodies (`seed-powershell.test.ts`) |
 
-The Build check is not a *required* status check — `main`'s protection has none configured.
+The checks are not a *required* status check — `main`'s protection has none configured.
 
 **`pnpm gate` serialises coverage** (`--workspace-concurrency=1`, 2026-09-21).
 Run concurrently, web's 4152 jsdom tests starve api's Postgres-backed suite until
