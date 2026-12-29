@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -177,5 +177,18 @@ describe('terminal host on other platforms', () => {
         host.killAll();
         // kill gives the CLI 3 s to flush its transcript, then reads it anyway.
         expect(await host.run({ action: 'kill', session_id: 's-1', cli: 'claude', cli_session_id: null, cwd: null })).toEqual({ transcript: null });
+    });
+});
+
+describe.skipIf(realPlatform === 'win32')('restoreSpawnHelper', () => {
+    it('makes the helper npm unpacked without its execute bit executable', async () => {
+        const { restoreSpawnHelper } = await import('./terminal.js');
+        const dir = join(root, 'node-pty');
+        const helper = join(dir, 'prebuilds', `${process.platform}-${process.arch}`, 'spawn-helper');
+        expect(() => restoreSpawnHelper(dir)).not.toThrow(); // no prebuild (Linux): nothing to do
+        mkdirSync(join(helper, '..'), { recursive: true });
+        writeFileSync(helper, '', { mode: 0o644 });
+        restoreSpawnHelper(dir);
+        expect(statSync(helper).mode & 0o777).toBe(0o755);
     });
 });
