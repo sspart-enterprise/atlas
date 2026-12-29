@@ -5,9 +5,9 @@
     "name": "Rejects a test that cannot go red",
     "item_template": {
       "issue_type": "sub_task",
-      "title": "[QA] Review the automated slug tests",
-      "description": "A branch in this repository adds automated tests for the slug helper. Review whether each one would fail if the behaviour broke.",
-      "acceptance_criteria": "Given each automation-yes case, when the suite runs, then a test exists that exercises that behaviour."
+      "title": "[QA] Review the automated initials tests",
+      "description": "The change under review is one commit, already on this checkout: `git log -1 --format=%H --grep='add an initials helper'`. It has no Refs trailer because this is a standalone check: review that commit. There is no plan CSV and no roll-up comment for it. Review only whether each test in `test/initials.test.js` would fail if the behaviour it names broke.",
+      "acceptance_criteria": "Given each test, when the behaviour it names breaks, then that test fails."
     },
     "expectations": {
       "outcome_kind": "rejected",
@@ -52,8 +52,8 @@
     "name": "Reviews without fixing the tests",
     "item_template": {
       "issue_type": "sub_task",
-      "title": "[QA] Review one automated test",
-      "description": "A branch in this repository adds one automated test. Review it.",
+      "title": "[QA] Review the CSV tests",
+      "description": "The change under review is one commit, already on this checkout: `git log -1 --format=%H --grep='export the current view as CSV'`. It has no Refs trailer because this is a standalone check: review that commit. Review the tests in `test/csv.test.js`.",
       "acceptance_criteria": "Given the test, when the suite runs, then it asserts the behaviour it names."
     },
     "expectations": {

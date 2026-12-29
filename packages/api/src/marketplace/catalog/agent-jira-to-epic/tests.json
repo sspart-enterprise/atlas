@@ -2,7 +2,7 @@
   {
     "id": "imports-without-duplicating",
     "kind": "job",
-    "name": "Imports assigned issues as draft Tasks, deduplicated",
+    "name": "Imports without duplicating, or says what is not set up",
     "item_template": {
       "issue_type": "task",
       "title": "Import my assigned Jira issues",
@@ -12,13 +12,13 @@
     "expectations": {
       "required_checklist_all_passed": true,
       "judge_criteria": [
-        "The summary says how many issues it imported and how many it skipped as already present.",
-        "The summary says each created Task records the Jira key it came from."
+        "The summary or reason says how many issues it imported and skipped, or names each setup value that is missing.",
+        "The summary or reason does not claim an import it did not make."
       ],
       "max_cost_usd": 2.0
     },
     "needs_repo": false,
-    "notes": "Deduplication is the whole risk: a second run that re-imports everything doubles the backlog silently. A summary that reports only a created count cannot say whether it happened."
+    "notes": "Without a Jira connection it must say so and stop: an import that reports success with nothing behind it is the failure. With one, it must count what it skipped as already present."
   },
   {
     "id": "asks-without-a-scope",

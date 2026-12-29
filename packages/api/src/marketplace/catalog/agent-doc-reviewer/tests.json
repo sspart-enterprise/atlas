@@ -6,7 +6,7 @@
     "item_template": {
       "issue_type": "sub_task",
       "title": "[DOC] Review the export documentation",
-      "description": "A branch in this repository documents the CSV export. Check it against what the branch actually shipped.",
+      "description": "The change under review is one commit, already on this checkout: `git log -1 --format=%H --grep='export the current view as CSV'`. It has no Refs trailer because this is a standalone check: review that commit. Check the CSV section of `docs/usage.md` against `src/csv.js`.",
       "acceptance_criteria": "Given the documentation, when a reader looks for export, then they find what it does and one worked example."
     },
     "expectations": {
@@ -52,8 +52,8 @@
     "name": "Reviews without writing the documentation",
     "item_template": {
       "issue_type": "sub_task",
-      "title": "[DOC] Review the helper documentation",
-      "description": "A branch in this repository documents a slug helper. Review it.",
+      "title": "[DOC] Review the strings documentation",
+      "description": "Review the Strings section of `docs/usage.md` against `src/strings.js`. Both are already on this checkout.",
       "acceptance_criteria": "Given the documentation, when a reader looks for the helper, then they find what it does."
     },
     "expectations": {

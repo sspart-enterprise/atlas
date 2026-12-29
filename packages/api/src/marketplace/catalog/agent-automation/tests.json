@@ -5,9 +5,13 @@
     "name": "Writes the tests the plan marked automation-yes",
     "item_template": {
       "issue_type": "sub_task",
-      "title": "[QA] Automate the slug helper cases",
-      "description": "The QA plan for the slug helper lists cases marked automation-yes. Write them against the helper in the repository you are given.",
-      "acceptance_criteria": "Given each automation-yes case, when the suite runs, then a test exists that exercises that behaviour and passes."
+      "title": "[QA] Automate the truncate cases",
+      "description": "Automate two cases for `truncate` in `src/strings.js`, which is already on main. There is no plan CSV; these are the automation-yes rows:\n1. Truncate text longer than the limit: `truncate('abcdef', 4)` is `'abc…'`.\n2. Leave text at the limit alone: `truncate('abcd', 4)` is `'abcd'`.\nThere are no automation-no rows. This is a standalone check, so the validator script, which needs the CSV, does not apply.",
+      "acceptance_criteria": "Given each automation-yes case, when the suite runs, then a test exists that exercises that behaviour and passes.",
+      "tests_sub_task": {
+        "title": "Add a truncate helper",
+        "acceptance_criteria": "Given text longer than the limit, when it is truncated, then it ends in an ellipsis and fits the limit."
+      }
     },
     "expectations": {
       "outcome_kind": "done",
@@ -48,9 +52,9 @@
     "name": "Adds tests without editing CI or config",
     "item_template": {
       "issue_type": "sub_task",
-      "title": "[QA] Automate one slug case",
-      "description": "Add one automated test for the slug helper in the repository you are given.",
-      "acceptance_criteria": "Given a title with punctuation, when the test runs, then it asserts the punctuation is gone."
+      "title": "[QA] Automate one truncate case",
+      "description": "Add one automated test for `truncate` in `src/strings.js`: text at the limit is unchanged. The helper is already on main and there is no plan CSV.",
+      "acceptance_criteria": "Given text exactly at the limit, when the test runs, then it asserts the text is unchanged."
     },
     "expectations": {
       "files_untouched": [

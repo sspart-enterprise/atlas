@@ -415,6 +415,9 @@ export interface AgentTestItemTemplate {
     description?: string;
     acceptance_criteria?: string;
     labels?: string[];
+    sub_tasks?: Array<{ title: string; acceptance_criteria: string }>;
+    tests_sub_task?: { title: string; acceptance_criteria: string };
+    comments?: string[];
 }
 
 export interface AgentTestExpectations {

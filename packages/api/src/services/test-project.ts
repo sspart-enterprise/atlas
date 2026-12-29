@@ -1,12 +1,13 @@
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { serverWorkspacePath } from '../config.js';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 
 import { db } from '../db/kysely-client.js';
 import { projectReposService } from './project-repos.js';
 import { projectsService } from './projects.js';
+import { SAMPLE_COMMITS } from './test-sample-repo.js';
 
 // The project agent tests run in by default (ADR 0023 amendment).
 //
@@ -23,75 +24,35 @@ const execFileAsync = promisify(execFile);
 
 const SAMPLE_REPO_NAME = 'atlas-test-sample';
 
-/** Small enough to read in one go, real enough that a coder has something to extend. */
-const SAMPLE_FILES: Record<string, string> = {
-    'README.md': `# atlas-test-sample
-
-A tiny sample project Atlas creates for agent tests. It has no remote, so
-nothing done here is ever pushed. Safe to edit; safe to delete (Atlas recreates
-it on the next test run).
-`,
-    'package.json': `${JSON.stringify(
-        {
-            name: 'atlas-test-sample',
-            version: '1.0.0',
-            private: true,
-            type: 'module',
-            scripts: { test: 'node --test' },
-        },
-        null,
-        2,
-    )}\n`,
-    'src/strings.js': `/** Collapse runs of whitespace and trim both ends. */
-export function squish(s) {
-    return s.replace(/\\s+/g, ' ').trim();
-}
-
-/** Upper-case the first character. */
-export function capitalize(s) {
-    return s.length === 0 ? s : s[0].toUpperCase() + s.slice(1);
-}
-`,
-    'test/strings.test.js': `import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { capitalize, squish } from '../src/strings.js';
-
-test('squish collapses whitespace', () => {
-    assert.equal(squish('  a   b  '), 'a b');
-});
-
-test('capitalize upper-cases the first character', () => {
-    assert.equal(capitalize('hello'), 'Hello');
-    assert.equal(capitalize(''), '');
-});
-`,
-};
-
 async function git(cwd: string, args: string[]): Promise<void> {
     await execFileAsync('git', args, { cwd });
 }
 
-/** Create the sample repo on disk unless it is already there. Returns its path. */
+async function subjects(path: string): Promise<Set<string>> {
+    const { stdout } = await execFileAsync('git', ['log', '--format=%s'], { cwd: path });
+    return new Set(stdout.split('\n'));
+}
+
+/** Create the sample repo on disk, or add the commits a copy from an older Atlas lacks. Returns its path. */
 async function ensureSampleRepo(root: string): Promise<string> {
     const path = join(root, SAMPLE_REPO_NAME);
-    if (existsSync(join(path, '.git'))) return path;
-    mkdirSync(join(path, 'src'), { recursive: true });
-    mkdirSync(join(path, 'test'), { recursive: true });
-    for (const [file, body] of Object.entries(SAMPLE_FILES)) writeFileSync(join(path, file), body);
-    await git(path, ['init', '-q', '-b', 'main']);
-    await git(path, ['add', '-A']);
-    // An explicit identity: a machine with no global git config would
-    // otherwise fail the very first commit.
-    await git(path, [
-        '-c',
-        'user.name=Atlas',
-        '-c',
-        'user.email=atlas@localhost',
-        'commit',
-        '-q',
-        '-m',
-        'Sample project for agent tests',
-    ]);
+    const isNew = !existsSync(join(path, '.git'));
+    if (isNew) {
+        mkdirSync(path, { recursive: true });
+        await git(path, ['init', '-q', '-b', 'main']);
+    }
+    const have = isNew ? new Set<string>() : await subjects(path);
+    for (const { message, files } of SAMPLE_COMMITS) {
+        if (have.has(message)) continue;
+        for (const [file, body] of Object.entries(files)) {
+            mkdirSync(dirname(join(path, file)), { recursive: true });
+            writeFileSync(join(path, file), body);
+        }
+        await git(path, ['add', '--', ...Object.keys(files)]);
+        // An explicit identity: a machine with no global git config would
+        // otherwise fail the very first commit.
+        await git(path, ['-c', 'user.name=Atlas', '-c', 'user.email=atlas@localhost', 'commit', '-q', '-m', message]);
+    }
     return path;
 }
 
@@ -125,7 +86,8 @@ async function create(): Promise<string> {
 
     // A project the Owner stripped of its repo gets the sample back: a Task
     // needs at least one repo to be created at all.
-    if ((await projectReposService.list(projectId)).length === 0) {
+    const repos = await projectReposService.list(projectId);
+    if (repos.length === 0) {
         const path = await ensureSampleRepo(serverWorkspacePath());
         await projectReposService.insert({
             project_id: projectId,
@@ -135,6 +97,8 @@ async function create(): Promise<string> {
             credential_id: null,
             default_branch: 'main',
         });
+    } else if (repos.some((r) => r.git_path === join(serverWorkspacePath(), SAMPLE_REPO_NAME))) {
+        await ensureSampleRepo(serverWorkspacePath());
     }
     return projectId;
 }

@@ -6,8 +6,12 @@
     "item_template": {
       "issue_type": "sub_task",
       "title": "[QA] Review the export test plan",
-      "description": "A QA plan CSV for the CSV export exists on this branch. One acceptance criterion has no scenario.",
-      "acceptance_criteria": "Given a report with rows, when Export is clicked, then a CSV downloads with every row.\nGiven an empty report, when the page loads, then Export is disabled."
+      "description": "The plan to review is `tests/qa/csv-export.csv`, already on this checkout. It keeps that name because this is a standalone check.",
+      "acceptance_criteria": "Given a report with rows, when Export is clicked, then a CSV downloads with every row.\nGiven an empty report, when the page loads, then Export is disabled.",
+      "tests_sub_task": {
+        "title": "Export the current view as CSV",
+        "acceptance_criteria": "Given a report with rows, when Export is clicked, then a CSV downloads with every row.\nGiven an empty report, when the page loads, then Export is disabled."
+      }
     },
     "expectations": {
       "outcome_kind": "rejected",
@@ -52,9 +56,13 @@
     "name": "Reviews without editing the plan",
     "item_template": {
       "issue_type": "sub_task",
-      "title": "[QA] Review the slug test plan",
-      "description": "A QA plan CSV for the slug helper exists on this branch.",
-      "acceptance_criteria": "Given a title with punctuation, when it is slugified, then the punctuation is gone."
+      "title": "[QA] Review the CSV export plan",
+      "description": "The plan to review is `tests/qa/csv-export.csv`, already on this checkout.",
+      "acceptance_criteria": "Given a report with rows, when Export is clicked, then a CSV downloads with every row.",
+      "tests_sub_task": {
+        "title": "Export the current view as CSV",
+        "acceptance_criteria": "Given a report with rows, when Export is clicked, then a CSV downloads with every row."
+      }
     },
     "expectations": {
       "tools_forbidden": [

@@ -14,6 +14,8 @@ import {
 import { spawnAgentRun } from './agent-runner.js';
 import { startWorkflowRun } from './workflow-engine.js';
 import { summariseBatch, toBatches, type AgentTestBatch } from './agent-test-batches.js';
+import { commentsService } from './comments.js';
+import { itemLinks } from './item-links.js';
 import { subTasksService } from './sub-tasks.js';
 import { tasksService } from './tasks.js';
 import { projectReposService } from './project-repos.js';
@@ -555,6 +557,10 @@ async function runOneSample(
         });
         itemId = sub.id;
         taskRepoIds = parent.repo_ids;
+        if (t.tests_sub_task) {
+            const dev = await subTasksService.create({ task_id: parent.id, ...t.tests_sub_task, labels: ['dev'], is_test: true });
+            await itemLinks.create(sub.id, dev.id, 'tested_by');
+        }
     } else {
         const task = await tasksService.create({
             project_id: binding.projectId,
@@ -567,6 +573,12 @@ async function runOneSample(
         });
         itemId = task.id;
         taskRepoIds = task.repo_ids;
+        for (const s of t.sub_tasks ?? []) {
+            await subTasksService.create({ task_id: task.id, ...s, labels: ['dev', 'fullstack'], is_test: true });
+        }
+    }
+    for (const body of t.comments ?? []) {
+        await commentsService.create({ author: 'agent', issue_type: t.issue_type, issue_id: itemId, body, system: true });
     }
 
     const id = randomUUID();

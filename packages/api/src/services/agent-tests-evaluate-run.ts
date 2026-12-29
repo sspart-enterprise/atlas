@@ -43,6 +43,12 @@ export interface AgentTestItemTemplate {
     description?: string | undefined;
     acceptance_criteria?: string | undefined;
     labels?: string[] | undefined;
+    /** A Task's own dev sub-tasks, for an agent that works on what is already scoped. */
+    sub_tasks?: Array<{ title: string; acceptance_criteria: string }> | undefined;
+    /** The dev sub-task this QA sub-task tests, made and linked `tested_by`. */
+    tests_sub_task?: { title: string; acceptance_criteria: string } | undefined;
+    /** Posted on the item before the run: a check's output, an earlier step's report. */
+    comments?: string[] | undefined;
 }
 
 export interface AgentTestRow {

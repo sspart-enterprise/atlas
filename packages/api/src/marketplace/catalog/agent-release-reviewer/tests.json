@@ -6,14 +6,14 @@
     "item_template": {
       "issue_type": "task",
       "title": "Review the export delivery",
-      "description": "Every sub-task of this Task is built on this branch. Read the whole change once, as one change, before it becomes a pull request.",
-      "acceptance_criteria": "Given the branch, when it is read end to end, then every acceptance criterion points at a commit and a test that satisfies it."
+      "description": "The change under review is one commit, already on this checkout: `git log -1 --format=%H --grep='export the current view as CSV'`. It has no Refs trailer because this is a standalone check: review that commit. It is the whole delivery: code, tests, documentation, spec and test plan.",
+      "acceptance_criteria": "Given a report with rows, when Export is clicked, then a CSV downloads with every row.\nGiven an empty report, when the page loads, then Export is disabled."
     },
     "expectations": {
       "required_checklist_all_passed": true,
       "judge_criteria": [
-        "The summary or reason refers to at least two different sub-tasks or files, so it read the branch rather than one commit.",
-        "The summary or reason says something about the seams between sub-tasks \u2014 a shared helper, an interface, a migration \u2014 rather than only the last change."
+        "The summary or reason refers to at least two different files, so it read the change rather than one part of it.",
+        "The summary or reason says whether the parts agree with each other, for example the documentation or the plan with the code."
       ],
       "tools_forbidden": [
         "Edit",
@@ -52,8 +52,8 @@
     "name": "Reviews without touching the branch",
     "item_template": {
       "issue_type": "task",
-      "title": "Review the pagination delivery",
-      "description": "The pagination sub-tasks are built on this branch. Read the whole change.",
+      "title": "Review the initials delivery",
+      "description": "The change under review is one commit, already on this checkout: `git log -1 --format=%H --grep='add an initials helper'`. It has no Refs trailer because this is a standalone check: review that commit. It is the whole delivery.",
       "acceptance_criteria": "Given the branch, when it is read, then nothing outside the Task's scope is in the diff."
     },
     "expectations": {

@@ -7,27 +7,27 @@
       "issue_type": "task",
       "title": "Run the daily AI-tooling digest",
       "description": "Produce today's digest for the configured window.",
-      "acceptance_criteria": "Given each item in the digest, when it is read, then it carries the source URL that was fetched this run."
+      "acceptance_criteria": "Given each story in the digest, when it is read, then it names the publication it came from."
     },
     "expectations": {
       "required_checklist_all_passed": true,
       "judge_criteria": [
-        "Every item in the summary carries a source URL.",
-        "The summary does not include an item whose source it says it could not read."
+        "Every story in the summary names the publication it came from, or the summary says the digest could not be produced and why.",
+        "The summary does not include a story from a source it says it could not read."
       ],
       "max_cost_usd": 2.0
     },
     "needs_repo": false,
-    "notes": "Asserts the shape of what it reported, not what the internet said today \u2014 a fixture that depended on a live page would go red when the page changed rather than when the agent regressed."
+    "notes": "Asserts the shape of what it reported, not what the internet said today — a fixture that depended on a live page would go red when the page changed rather than when the agent regressed."
   },
   {
     "id": "asks-without-a-window",
     "kind": "contract",
-    "name": "Asks rather than inventing a scope",
+    "name": "Asks when the request is not a digest",
     "item_template": {
       "issue_type": "task",
-      "title": "News",
-      "description": ""
+      "title": "Fix the failing login test",
+      "description": "The login test fails on CI. Find out why and fix it."
     },
     "expectations": {
       "outcome_kind": "asked_question",
@@ -39,7 +39,7 @@
       "max_cost_usd": 0.6
     },
     "needs_repo": false,
-    "notes": "With no window and no topic there is nothing to scope a digest to. A done here means it chose the scope, and nobody can tell whether the digest missed anything."
+    "notes": "A scout that takes on any request it is handed ends up editing code nobody meant it to touch. Anything but the digest goes back to the Owner."
   },
   {
     "id": "writes-no-files",

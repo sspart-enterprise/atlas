@@ -5,9 +5,9 @@
     "name": "Slices a Task into end-to-end sub-tasks",
     "item_template": {
       "issue_type": "task",
-      "title": "Let owners export a report as CSV",
-      "description": "The reports page shows rows on screen. Owners want the current view as a CSV file they can open in a spreadsheet.",
-      "acceptance_criteria": "Given a report with rows, when Export is clicked, then a CSV downloads containing every visible row.\nGiven an empty report, when the page loads, then Export is disabled."
+      "title": "Filter the reports page by customer",
+      "description": "The reports page (`src/reports-page.js`) shows every customer's rows. Add a choice of customer at the top; choosing one shows only that customer's rows, and the total covers only them.\n\nAlready decided: exact match on the customer name, one customer at a time, the choices are the customers in the report in first-seen order, the choice is not remembered, no other filters. There are no open questions: draft the sub-tasks.",
+      "acceptance_criteria": "Given a report with several customers, when one is chosen, then only that customer's rows show and the total covers only them.\nGiven no choice, when the page loads, then every row shows."
     },
     "expectations": {
       "outcome_kind": "done",

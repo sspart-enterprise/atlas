@@ -1,98 +1,98 @@
 {
   "agent-ai-news": {
-    "version": 3,
-    "hash": "a90f517aee2cecf6"
+    "version": 4,
+    "hash": "404d4271f06914f0"
   },
   "agent-ai-readiness": {
     "version": 3,
     "hash": "5bab2c1ef5f5d634"
   },
   "agent-architect": {
-    "version": 2,
-    "hash": "3476c1512144a521"
+    "version": 3,
+    "hash": "50930e0fbf01f28d"
   },
   "agent-architect-reviewer": {
-    "version": 1,
-    "hash": "a27025d6d87c63bf"
+    "version": 2,
+    "hash": "5686178e0026c1e6"
   },
   "agent-automation": {
-    "version": 3,
-    "hash": "34d0c6a5318ccf62"
+    "version": 4,
+    "hash": "dbde44a0ec3def6a"
   },
   "agent-automation-reviewer": {
-    "version": 2,
-    "hash": "cf9a292a33b11d68"
+    "version": 3,
+    "hash": "db6fdcc08cc8734f"
   },
   "agent-code-reviewer": {
-    "version": 3,
-    "hash": "25a59c3afddacb90"
+    "version": 4,
+    "hash": "0bb41542ec2eb85e"
   },
   "agent-coder": {
     "version": 2,
     "hash": "e76d4b9da1d67eb3"
   },
   "agent-coverage-fixer": {
-    "version": 1,
-    "hash": "ea2f51c5db9a9910"
+    "version": 2,
+    "hash": "116dd0b5197433c1"
   },
   "agent-doc-reviewer": {
-    "version": 1,
-    "hash": "19d12d1f64ef8f44"
+    "version": 2,
+    "hash": "a319d3c77a555f35"
   },
   "agent-doc-writer": {
-    "version": 1,
-    "hash": "1515a6e7646770c2"
+    "version": 2,
+    "hash": "2f1d0e02a58ab305"
   },
   "agent-fix-reviewer": {
-    "version": 1,
-    "hash": "dc3a468fb91cdfad"
+    "version": 2,
+    "hash": "26e06411d6104d85"
   },
   "agent-hygiene-fixer": {
-    "version": 1,
-    "hash": "2c0ebfcb88c25124"
+    "version": 2,
+    "hash": "b4f36438e0d6702b"
   },
   "agent-jira-to-epic": {
-    "version": 3,
-    "hash": "9f9b5a6a4278c8c8"
+    "version": 4,
+    "hash": "df27c8a832916854"
   },
   "agent-knowledge-base": {
-    "version": 3,
-    "hash": "c501502580a9a5f7"
+    "version": 4,
+    "hash": "df007507e86f7a40"
   },
   "agent-market-research": {
     "version": 3,
     "hash": "cc1dc803153f96d3"
   },
   "agent-perf-fixer": {
-    "version": 1,
-    "hash": "5b7dac0236663f68"
+    "version": 2,
+    "hash": "690e0d26cddd7d88"
   },
   "agent-po-reviewer": {
-    "version": 1,
-    "hash": "0760fb5f39421567"
+    "version": 2,
+    "hash": "8d27499a18b1dc1d"
   },
   "agent-po-writer": {
-    "version": 2,
-    "hash": "703ca2d73f55e2e0"
+    "version": 3,
+    "hash": "05a3558e3aaf8318"
   },
   "agent-qa-reviewer": {
-    "version": 1,
-    "hash": "97417ce4297b055a"
+    "version": 2,
+    "hash": "d3ee2328a2911315"
   },
   "agent-qa-writer": {
-    "version": 2,
-    "hash": "93be06c5d41c9234"
+    "version": 3,
+    "hash": "fed44373433d4eb0"
   },
   "agent-regulations": {
     "version": 3,
     "hash": "a071f10306d8d510"
   },
   "agent-release-reviewer": {
-    "version": 2,
-    "hash": "b6fd188f41324f33"
+    "version": 3,
+    "hash": "e1cec5015e9b033d"
   },
   "agent-visual-reviewer": {
-    "version": 1,
-    "hash": "2c24810463aaef45"
+    "version": 2,
+    "hash": "2a9a88f8922a781c"
   }
 }

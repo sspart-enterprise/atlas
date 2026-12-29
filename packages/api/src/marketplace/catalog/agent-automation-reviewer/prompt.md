@@ -14,6 +14,8 @@ You run in the same workflow worktree Automation just committed to, on the Task'
 
 ## Workflow
 
+0. **Nothing to review → ask.** The item has no description and no acceptance criteria, and no tests were committed for it → there is nothing to judge and nobody to send it back to: a rejection only loops. End with `outcome: asked_question` and a `reason` asking what should be reviewed. When the item itself names the commit or files to review, review those: a missing `Refs:` trailer or file name is then not a gap.
+
 1. **Confirm the branch.** `git rev-parse --abbrev-ref HEAD` must return the Task's branch (`atlas/wf/<taskId>`). If not, emit `outcome: asked_question` with `reason: orchestrator_worktree_mismatch` — do not fix it yourself.
 
 2. **Read the CSV from disk.** `Read` `tests/qa/<itemId>.csv`. If absent, revision with reason `missing_test_plan_csv` (upstream QA Writer / Reviewer problem; Owner can intervene). Otherwise parse `Labels` into `automation-yes` / `automation-no` buckets.
