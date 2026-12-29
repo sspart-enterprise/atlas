@@ -253,7 +253,7 @@ describe('MarketplaceWorkflowDetail — edges', () => {
     it('warns when one roster agent runs on a CLI this machine lacks', async () => {
         mountAt('/agents/marketplace/workflows/build', CLAUDE_MISSING);
         expect(
-            await screen.findByText(/Coder runs on claude\. claude is not installed on this machine/)
+            await screen.findByText(/Coder runs on claude\. No connected machine has claude installed/)
         ).toBeInTheDocument();
         expect(screen.getByText(/switch the agent to codex after installing/)).toBeInTheDocument();
     });

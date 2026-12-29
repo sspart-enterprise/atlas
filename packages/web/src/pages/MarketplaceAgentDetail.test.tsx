@@ -89,13 +89,13 @@ describe('MarketplaceAgentDetail page', () => {
         renderAt('/marketplace/agent-coder');
         expect(
             await screen.findByText(
-                'copilot is not installed on this machine — runs will fail until it is, or switch the agent to claude after installing.'
+                'No connected machine has copilot installed — runs will fail until one does, or switch the agent to claude after installing.'
             )
         ).toBeInTheDocument();
         fireEvent.click(await screen.findByRole('button', { name: /Add to my agents/i }));
         const dialog = await screen.findByRole('dialog');
         expect(
-            await within(dialog).findByText(/copilot is not installed on this machine/)
+            await within(dialog).findByText(/No connected machine has copilot installed/)
         ).toBeInTheDocument();
     });
 

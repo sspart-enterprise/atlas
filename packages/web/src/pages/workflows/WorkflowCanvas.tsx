@@ -129,6 +129,8 @@ export function WorkflowCanvas({
                         '& svg': { fill: 'currentColor', maxWidth: 12, maxHeight: 12 },
                     },
                     '& .react-flow__minimap': {
+                        // On a phone it covers the steps it maps; pinch and Fit view do its job.
+                        display: { xs: 'none', sm: 'block' },
                         '& svg': { width: 144, height: 96, display: 'block' },
                         background: COLOR.bg.elevated,
                         borderRadius: '8px',

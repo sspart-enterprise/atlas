@@ -25,7 +25,7 @@ handoff rules or git flags (ADR 0014: workflows own those).
 - **Review upgrade** — when installed *and* `hasUpgrade`; navigates to `/agents/:installedAgentId`, where `AcceptUpgradeModal` does the field-level diff.
 - **Open installed agent** — when installed with no upgrade pending.
 
-**CLI warning** — `CliUnavailableAlert` under the header when `GET /api/cli/availability` reports `agent.cli`'s binary missing: "`<binary>` is not installed on this machine — runs will fail until it is, or switch the agent to `<available cli>` after installing." (the "after installing" tail is dropped once installed).
+**CLI warning** — `CliUnavailableAlert` under the header when `GET /api/cli/availability` reports `agent.cli`'s binary missing: "No connected machine has `<binary>` installed — runs will fail until one does, or switch the agent to `<available cli>` after installing." (the "after installing" tail is dropped once installed).
 
 **Body sections**
 - `prompt_md` rendered verbatim (`:370`).

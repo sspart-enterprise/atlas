@@ -131,7 +131,7 @@ export function Terminal() {
                 title="Terminal"
                 subtitle={
                     <>
-                        {sessions.length} sessions · {counts.active} active · {counts.paused} paused
+                        {sessions.length} {sessions.length === 1 ? 'session' : 'sessions'} · {counts.active} active · {counts.paused} paused
                     </>
                 }
                 actions={

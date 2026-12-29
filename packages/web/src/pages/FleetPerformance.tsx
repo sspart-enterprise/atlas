@@ -15,6 +15,7 @@ import { formatSpan } from '../utils/time.js';
 import { formatDate } from '../utils/time.js';
 import { FirstAttempt, OUTCOMES } from './agents/PerformanceTabContent.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { useSetPageTitle } from '../components/shell/index.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
 import { NotFound } from './NotFound.js';
@@ -132,6 +133,7 @@ const AGENT_COLUMNS: SspartSimpleColumn<FleetAgentRow>[] = [
 
 // GET /api/agents/performance is org_admin; a member gets the not-found page, like the Admin pages.
 export function FleetPerformance() {
+    useSetPageTitle('Fleet performance');
     const me = useCurrentUser();
     if (me && me.org_role !== 'admin') return <NotFound />;
     return <FleetPerformanceBody />;

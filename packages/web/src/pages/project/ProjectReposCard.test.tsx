@@ -714,7 +714,7 @@ describe('ProjectReposCard', () => {
         fireEvent.click(await screen.findByRole('button', { name: /add repo/i }));
         const dialog = await screen.findByRole('dialog');
 
-        fireEvent.click(within(dialog).getByText('manage in Settings'));
+        fireEvent.click(within(dialog).getByText('manage in Admin'));
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     });
 
@@ -794,7 +794,7 @@ describe('ProjectReposCard', () => {
 
         await clickRowAction('web', 'Edit');
         const dialog = await screen.findByRole('dialog');
-        fireEvent.click(await within(dialog).findByRole('button', { name: 'manage in Settings' }));
+        fireEvent.click(await within(dialog).findByRole('button', { name: 'manage in Admin' }));
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     });
 

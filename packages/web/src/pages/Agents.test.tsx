@@ -1638,7 +1638,7 @@ describe('Agents page — sorting, badges and guards', () => {
         expect(await screen.findAllByText('Upgrade')).toHaveLength(1);
         expect(await screen.findByText('Failing')).toBeInTheDocument();
         expect(
-            screen.getByLabelText(/copilot is not installed on this machine.*switch the agent to claude/)
+            screen.getByLabelText(/No connected machine has copilot installed.*switch the agent to claude/)
         ).toBeInTheDocument();
     });
 

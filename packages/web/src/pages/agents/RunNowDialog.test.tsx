@@ -134,7 +134,7 @@ describe('RunNowDialog', () => {
             <RunNowDialog agent={makeAgent({ cli: 'copilot' })} open onClose={() => {}} />
         );
         expect(
-            await screen.findByText(/copilot is not installed on this machine/)
+            await screen.findByText(/No connected machine has copilot installed/)
         ).toBeInTheDocument();
     });
 });

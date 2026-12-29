@@ -52,7 +52,7 @@ export function CredentialSelect({
                     {credentials.length} saved ·{' '}
                     {/* A button, not an href-less <a>: Tab reaches it and Enter follows it. */}
                     <SspartLinkButton size='small' onClick={onManage}>
-                        manage in Settings
+                        manage in Admin
                     </SspartLinkButton>
                 </Box>
             </SspartText>
@@ -65,9 +65,11 @@ export function CredentialSelect({
                         tone="warning"
                         icon='info'
                         action={
-                            <SspartButton tone='neutral' variant='ghost' size="small" onClick={onManage}>
-                                Add credential →
-                            </SspartButton>
+                            <Box sx={{ whiteSpace: 'nowrap' }}>
+                                <SspartButton tone='neutral' variant='ghost' size="small" onClick={onManage}>
+                                    Add credential →
+                                </SspartButton>
+                            </Box>
                         }>
                         {emptyMessage}
                     </SspartAlert>

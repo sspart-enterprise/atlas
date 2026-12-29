@@ -126,7 +126,10 @@ function Shell() {
     useSSE();
     // null = never opened: the dialog isn't loaded until the first open.
     const [shortcutsOpen, setShortcutsOpen] = useState<boolean | null>(null);
-    const location = useLocation();
+    const { pathname } = useLocation();
+    // One key for the whole Admin hub: a key per section rebuilt its tabs on
+    // every change, and dropped the keyboard focus that was on them.
+    const boundary = pathname.startsWith('/admin/') ? '/admin' : pathname;
     // The one element that scrolls. Long lists virtualise against it.
     useGlobalShortcuts({ onOpenShortcuts: () => setShortcutsOpen(true) });
 
@@ -144,7 +147,7 @@ function Shell() {
     return (
         <PageTitleProvider>
             <AppShell onShortcutsOpen={() => setShortcutsOpen(true)}>
-                <Suspense key={location.pathname} fallback={<BrandedFallback />}>
+                <Suspense key={boundary} fallback={<BrandedFallback />}>
                     <Outlet />
                 </Suspense>
                 <NavigationCurtain />

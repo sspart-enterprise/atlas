@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
+import { font } from '@sspart/core/tokens';
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import { BRANCH_PREFIX_RE_SOURCE, type IProject } from '@atlas/shared';
@@ -57,7 +58,7 @@ export function BranchPrefixCard({ project }: Props) {
                     mb: 1
                 }}>
                 New workflow and terminal branches start with this, e.g.{' '}
-                <Box component="span" sx={{ fontFamily: 'mono' }}>
+                <Box component="span" sx={{ fontFamily: font.mono }}>
                     {valid ? draft : project.branch_prefix}/wf/{project.issue_key_prefix}-12
                 </Box>
                 . Existing branches keep their names.

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
+import { font } from '@sspart/core/tokens';
 import Box from '@mui/material/Box';
 import { Link as RouterLink } from 'react-router-dom';
 import type { ReactNode } from 'react';
@@ -121,7 +122,7 @@ function copyForKind(kind: ApiErrorKind, message: string, details: unknown): Cop
                 detail: (
                     <>
                         {message || 'Unexpected error.'} Check the API log at{' '}
-                        <Box component="code" sx={{ fontFamily: 'mono', fontSize: 12 }}>
+                        <Box component="code" sx={{ fontFamily: font.mono, fontSize: 12 }}>
                             ./logs/atlas-api.log
                         </Box>{' '}
                         for the full trace.
@@ -154,7 +155,7 @@ export function ApiErrorAlert({ error, contextLabel, actionSlot, sx }: Props): R
                   <>
                       {hint.fix}
                       {hint.command && (
-                          <Box component="code" sx={{ display: 'block', mt: 0.25, fontFamily: 'mono', fontSize: 12 }}>
+                          <Box component="code" sx={{ display: 'block', mt: 0.25, fontFamily: font.mono, fontSize: 12 }}>
                               {hint.command}
                           </Box>
                       )}

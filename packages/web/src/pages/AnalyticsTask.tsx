@@ -425,6 +425,7 @@ export function AnalyticsTask() {
                         </SspartText>
                         <SspartSelect
                             aria-label="Rows per page"
+                            fullWidth={false}
                             value={limit}
                             onChange={(v) => {
                                 setLimit(Number(v));

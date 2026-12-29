@@ -154,19 +154,22 @@ function JiraForm({ cfg }: { cfg: IJiraConfig }) {
 
     return (
         <Box>
-            <Box
-                sx={{
-                    mb: 2
-                }}>
-                <SspartAlert tone={atlassian?.connected ? 'success' : 'info'}>
-                    {atlassian?.connected
-                        ? `Jira uses your Atlassian connection${atlassian.account_name ? ` (${atlassian.account_name})` : ''}${atlassian.site_url ? ` on ${atlassian.site_url}` : ''}. `
-                        : 'Connect Atlassian with one click instead of pasting an API token. '}
-                    <TextLink to="/settings?tab=connections" underline="always">
-                        Open Connections
-                    </TextLink>
-                </SspartAlert>
-            </Box>
+            {/* No OAuth app set up: there is nothing to connect with, so no offer. */}
+            {(atlassian?.connected || atlassian?.configured) && (
+                <Box
+                    sx={{
+                        mb: 2
+                    }}>
+                    <SspartAlert tone={atlassian?.connected ? 'success' : 'info'}>
+                        {atlassian?.connected
+                            ? `Jira uses your Atlassian connection${atlassian.account_name ? ` (${atlassian.account_name})` : ''}${atlassian.site_url ? ` on ${atlassian.site_url}` : ''}. `
+                            : 'Connect Atlassian with one click instead of pasting an API token. '}
+                        <TextLink to="/settings?tab=connections" underline="always">
+                            Open Connections
+                        </TextLink>
+                    </SspartAlert>
+                </Box>
+            )}
             {/* The Atlassian connection replaces the token, so the form only shows without it. */}
             {!atlassian?.connected && (
                 <SettingsSection

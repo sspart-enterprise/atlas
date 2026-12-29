@@ -6,6 +6,7 @@ import { api } from '../api/api.js';
 import { COLOR } from '../theme/colors.js';
 import type { IToolCatalogGroup } from '@atlas/shared';
 import { PageHeader } from '../components/PageHeader.js';
+import { useSetPageTitle } from '../components/shell/index.js';
 import { Link as RouterLink } from 'react-router-dom';
 import { SspartButton } from '@sspart/ui/button';
 import { SspartSkeleton } from '@sspart/ui/loading';
@@ -29,6 +30,7 @@ function prettyGroupLabel(key: string): string {
 }
 
 export function McpTools() {
+    useSetPageTitle('MCP Tools');
     const { data, isLoading, isError } = useQuery({
         queryKey: ['tool-catalog'],
         queryFn: () => api.toolCatalog.get(),

@@ -83,7 +83,8 @@ export function MembersTab({ projectId }: { projectId: string }) {
                 )
             )}
             {isOrgAdmin && project ? (
-                <Box>
+                // The switch's label pulls it 11px to the left, out of the column.
+                <Box sx={{ pl: '11px' }}>
                     <SspartSwitch
                         size='small'
                         label="Allow shared runners"

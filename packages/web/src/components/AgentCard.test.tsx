@@ -265,7 +265,7 @@ describe('AgentCard', () => {
         renderWithProviders(
             <AgentCard
                 agent={makeAgent({ cli: 'copilot' })}
-                cliWarning="copilot is not installed on this machine — runs will fail until it is."
+                cliWarning="No connected machine has copilot installed — runs will fail until one does."
             />
         );
         expect(screen.getByText('CLI missing')).toBeInTheDocument();
