@@ -32,7 +32,7 @@ List every Task across all projects (ADR 0015: a Task is the top-level item; its
 - `SspartTable` through `LazyTable` (ADR 0063). Row click → `/tasks/:id`; the title is a link, for the keyboard. Sort by clicking a header (up, down, then off). 20 / 50 / 100 rows a page; the footer (`PageFooter`: "Showing 1–20 of 45", **Rows**, page buttons) shows past 20 rows.
 
 **Kanban view**
-- `WorkItemKanban`, one column per status; card = kind icon + Task id, title, assignee chip, live dot while `in_progress`
+- `WorkItemKanban`, one column per status; card = kind icon + Task id, title, assignee chip (the agent, else the Task's owner), live dot while `in_progress`
 - Drag to a valid next column → `useTransitionTask`. **There is no shift-drop override** — `WorkItemKanban.tsx:237-256` refuses an illegal drop outright with a toast naming the legal targets, and the only call is `onTransition(item, status, false)`. Override lives solely in `StatusPickerPopover`.
 - Card click (or Enter / Space on the focused card) → `/tasks/:id`. A refused move shows **one** toast from `useTransitionTask` (the closure-rule toast, the "Close them too" offer, or "Couldn't move <id>" with the API's reason).
 - A column draws its first 50 cards; **Show N more · M hidden** adds 100 at a time (the header count is the full total). A 2,000-Task kanban used to draw every card — 24k DOM nodes.
@@ -64,7 +64,7 @@ None.
 - Signed-in users only (`AuthGate`).
 
 ## Edge cases / quirks
-- "Assigned to me" means `assignee_agent_id === null` — single Owner, so unassigned is the Owner's.
+- "Assigned to me" means no agent is assigned and `owner_user_id` is the viewer (`isMine` in `Tasks.tsx`).
 - A Task a workflow run is working returns 409 on status PATCH (`workflow-lock.ts`); the Kanban toasts "Couldn't move <id>" with the API's reason.
 
 ## Connectivity
