@@ -1,8 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { goto } from '../helpers/nav.js';
+import { caps, connectRunner, registerRunner } from '../helpers/fake-runner.js';
 import { setThemeMode } from '../helpers/theme.js';
+import { buildWorkflowGraph } from '../../packages/shared/src/workflows/index.js';
+import { AUTH_STATE } from './people.js';
 
 // The generator for every image in docs/guide/images.
 //
@@ -87,6 +91,7 @@ async function unclip(page: Page): Promise<void> {
  * to the viewport, so a page grown past it would show a half-dimmed image.
  */
 async function shoot(page: Page, name: string, mode: 'page' | 'window' = 'page'): Promise<void> {
+    await page.mouse.move(0, 0);
     await expect(page.getByText('SIMULATED', { exact: true }), `${name} shows the SIMULATED chip`).toHaveCount(0);
     if (mode === 'window') {
         await page.screenshot({ path: join(OUT, `${name}.png`) });
@@ -129,19 +134,33 @@ const text = (t: string | RegExp) => async (p: Page) => {
     await expect(p.getByText(t).first()).toBeVisible({ timeout: 15_000 });
 };
 
+/** One statement on the guide database only, past the trigger that restamps updated_at. */
+function sql(statement: string): void {
+    execFileSync('docker', ['exec', 'atlas-postgres', 'psql', '-U', 'atlas', '-d', 'atlas_guide', '-qc', `SET session_replication_role = replica; ${statement}`]);
+}
+
 async function api<T>(page: Page, path: string): Promise<T> {
     const res = await page.request.get(`${API}${path}`);
     expect(res.ok(), `GET ${path}`).toBe(true);
     return (await res.json()) as T;
 }
 
-type Wf = { id: string; name: string; input_kind?: string };
+type Wf = { id: string; name: string; project_id: string | null; input_kind?: string };
 type Agent = { id: string; name: string };
 type Run = { id: string; workflow_id: string; status: string };
 
 test.describe('@guide capture the user-guide screenshots', () => {
     test.skip(!enabled, 'set GUIDE=1 to regenerate docs/guide/images');
-    test.use({ viewport: { width: WIDTH, height: BASE_HEIGHT } });
+    test.use({ viewport: { width: WIDTH, height: BASE_HEIGHT }, storageState: AUTH_STATE, timezoneId: 'Asia/Singapore', locale: 'en-GB' });
+
+    // The seeded runs that are still open started weeks ago by the history's clock; show them as today's work.
+    test.beforeAll(() => {
+        sql(`UPDATE workflow_runs r SET started_at = now() - n.k * interval '23 minutes' FROM (SELECT id, row_number() OVER (ORDER BY id) AS k FROM workflow_runs WHERE status IN ('running', 'waiting_for_owner') AND id LIKE 'an-%') n WHERE r.id = n.id`);
+        sql(`UPDATE items i SET started_at = r.started_at, updated_at = r.started_at FROM workflow_runs r WHERE (r.item_id = i.id OR r.item_id = i.parent_id) AND r.id LIKE 'an-%' AND r.status IN ('running', 'waiting_for_owner') AND i.status = 'in_progress'`);
+        // The sample trackers have no account behind them, and agent-test Tasks would fill the first page of every list.
+        sql(`DELETE FROM notifications WHERE message LIKE '%sync failed%' OR item_id LIKE 'TST-%' OR message LIKE 'Add a licence%'`);
+        sql(`UPDATE items SET updated_at = now() - interval '20 days', created_at = now() - interval '20 days' WHERE id LIKE 'TST-%'`);
+    });
     test.setTimeout(180_000);
 
     test.beforeAll(() => {
@@ -170,6 +189,8 @@ test.describe('@guide capture the user-guide screenshots', () => {
         await capture(page, `/projects/${PROJECT}?tab=repos`, 'doc-09-project-repos', text('notes-web'));
         await capture(page, `/projects/${PROJECT}?tab=setup`, 'doc-10-project-setup', text(/default workflow/i));
         await capture(page, `/projects/${PROJECT}?tab=jira`, 'doc-38-project-jira');
+        await capture(page, `/projects/${PROJECT}?tab=members`, 'doc-59-project-members', text('Priya Nair'));
+        await capture(page, '/projects/an-store?tab=tasks', 'doc-60-project-tasks');
         await capture(page, `/projects/${PROJECT}?tab=guardrails`, 'doc-49-project-guardrails');
     });
 
@@ -199,7 +220,10 @@ test.describe('@guide capture the user-guide screenshots', () => {
         const r = reviewer!;
         await capture(page, `/agents/${coder!.id}?tab=overview`, 'doc-16-agent-overview');
         await capture(page, `/agents/${coder!.id}?tab=prompt`, 'doc-17-agent-prompt');
-        await capture(page, `/agents/${r.id}?tab=tests`, 'doc-18-agent-tests');
+        // Real results differ from run to run; the page is the same whichever agent qualified.
+        const verdicts = await api<Array<{ agent_id: string; verdict: string }>>(page, '/api/agent-qualification');
+        const qualified = agents.find((a) => verdicts.some((v) => v.agent_id === a.id && v.verdict === 'qualified'));
+        await capture(page, `/agents/${(qualified ?? r).id}?tab=tests`, 'doc-18-agent-tests');
         await capture(page, `/agents/${coder!.id}?tab=performance`, 'doc-19-agent-performance');
         await capture(page, `/agents/${coder!.id}?tab=runs`, 'doc-20-agent-runs');
         await capture(page, '/agents/performance?days=30', 'doc-22-fleet-performance');
@@ -210,8 +234,8 @@ test.describe('@guide capture the user-guide screenshots', () => {
     test('workflows', async ({ page }) => {
         await capture(page, '/workflows', 'doc-23-workflows', text(/quick change/i));
         const wfs = await api<Wf[]>(page, '/api/workflows');
-        const delivery = wfs.find((w) => /delivery/i.test(w.name));
-        const quick = wfs.find((w) => /quick/i.test(w.name));
+        const delivery = wfs.find((w) => w.project_id === PROJECT && /delivery/i.test(w.name));
+        const quick = wfs.find((w) => w.project_id === PROJECT && /quick/i.test(w.name));
         expect(delivery && quick, 'workflows missing — run populate-guide.ts').toBeTruthy();
         await capture(page, `/workflows/${delivery!.id}?tab=builder`, 'doc-24-workflow-builder', text('PO Writer'));
         await capture(page, `/workflows/${quick!.id}?tab=runs`, 'doc-25-workflow-runs');
@@ -221,14 +245,45 @@ test.describe('@guide capture the user-guide screenshots', () => {
         await capture(page, `/workflows/${runs[0]!.workflow_id}/runs/${runs[0]!.id}`, 'doc-27-workflow-run');
     });
 
+    test('a workflow over every repo', async ({ page }) => {
+        const make = async (body: Record<string, unknown>) => {
+            const res = await page.request.post(`${API}/api/workflows`, { data: { project_id: PROJECT, ...body } });
+            expect(res.ok(), await res.text()).toBe(true);
+            return ((await res.json()) as { id: string }).id;
+        };
+        for (const w of await api<Array<{ id: string; name: string }>>(page, `/api/workflows?project_id=${PROJECT}`)) {
+            if (/licence/i.test(w.name)) await page.request.delete(`${API}/api/workflows/${w.id}`);
+        }
+        // Scripts only: this run spends no tokens. notes-web gets a file first, so one repo is skipped.
+        const one = await make({
+            name: 'Add a licence to one repo', input_kind: 'repo', push_code: false, raises_pr: false,
+            graph: buildWorkflowGraph([
+                { extract: { file: 'package.json', mode: 'json', pattern: 'name', var: 'package' }, label: 'Read name' },
+                { condition: "package != 'notes-web'", else_step: 'skip' },
+                { script: 'echo "MIT License" > LICENSE && echo "status=added" >> "$ATLAS_OUTPUT"', label: 'Add file' },
+                { script: 'npm test', label: 'Tests' },
+            ], 'repo'),
+        });
+        const all = await make({ name: 'Add a licence to every repo', input_kind: 'none', graph: buildWorkflowGraph([{ foreach: one, label: 'Every repo', max_parallel: 2 }], 'none') });
+        await capture(page, `/workflows/${one}?tab=builder`, 'doc-80-workflow-steps', text('Read name'));
+        const started = await page.request.post(`${API}/api/workflows/${all}/runs`, { data: {} });
+        expect(started.ok(), await started.text()).toBe(true);
+        const { run_id: id } = (await started.json()) as { run_id: string };
+        await expect.poll(async () => (await api<{ status: string }>(page, `/api/workflow-runs/${id}`)).status, { timeout: 90_000 }).toBe('completed');
+        await capture(page, `/workflows/${all}/runs/${id}`, 'doc-81-workflow-foreach');
+    });
+
     test('tasks', async ({ page }) => {
         await open(page, '/tasks/new', 'doc-28-task-new');
         await page.getByPlaceholder(/refund automation/i).fill('Add a dark theme to notes-web');
         await page
             .getByPlaceholder(/refunds today/i)
             .fill('notes-web is light-only. Follow the OS setting via prefers-color-scheme; no toggle needed yet.');
+        await page.getByRole('combobox', { name: /project/i }).click();
+        await page.getByRole('option', { name: 'Acme Notes' }).click();
+        await settle(page);
         await shoot(page, 'doc-28-task-new');
-        await capture(page, '/tasks', 'doc-29-tasks', text('Filter notes by tag'));
+        await capture(page, '/tasks', 'doc-29-tasks', text('Storefront'));
         await page.locator('button[value="kanban"]').click();
         await settle(page);
         await shoot(page, 'doc-30-tasks-kanban');
@@ -253,7 +308,7 @@ test.describe('@guide capture the user-guide screenshots', () => {
         await page.waitForTimeout(5_000);
         await page.keyboard.type(prompt);
         await page.keyboard.press('Enter');
-        await page.waitForTimeout(75_000);
+        await page.waitForTimeout(40_000);
     }
 
     async function stop(page: Page, id: string): Promise<void> {
@@ -266,8 +321,9 @@ test.describe('@guide capture the user-guide screenshots', () => {
         test.setTimeout(400_000);
         // Each capture run makes its own sessions; drop earlier runs' so the
         // Terminal and Standalone pages show one set, not a pile of copies.
-        const prior = await api<Array<{ id: string }>>(page, '/api/cli/sessions');
-        for (const s of prior) await page.request.delete(`${API}/api/cli/sessions/${s.id}`);
+        const prior = await api<Array<{ id: string; project_id: string | null }>>(page, '/api/cli/sessions');
+        // The seeded history's own sessions (an-*) stay.
+        for (const s of prior.filter((p) => p.project_id === PROJECT)) await page.request.delete(`${API}/api/cli/sessions/${s.id}`);
         const res = await page.request.post(`${API}/api/cli/sessions`, {
             data: { project_id: PROJECT, repo_id: 'acme-notes-web', title: 'Explore notes-web', cli: 'claude' },
         });
@@ -287,8 +343,15 @@ test.describe('@guide capture the user-guide screenshots', () => {
         await page.waitForTimeout(4_000);
         await shoot(page, 'doc-35-terminal-layout');
         await stop(page, id);
-        await capture(page, `/terminal/${id}/history`, 'doc-36-terminal-history');
+        await open(page, `/terminal/${id}/history`, 'doc-36-terminal-history');
+        await page.getByText(/in three short bullets/i).first().click();
+        await settle(page);
+        await shoot(page, 'doc-36-terminal-history');
+    });
 
+    test('standalone session (real)', async ({ page }) => {
+        test.setTimeout(200_000);
+        for (const s of await api<Array<{ id: string }>>(page, '/api/cli/sessions?standalone=true')) await page.request.delete(`${API}/api/cli/sessions/${s.id}`);
         const folder = '/tmp/atlas-guide/scratch/release-notes';
         const sa = await page.request.post(`${API}/api/cli/sessions/standalone`, {
             data: { folder_path: folder, title: 'Release notes', cli: 'claude' },
@@ -316,7 +379,10 @@ test.describe('@guide capture the user-guide screenshots', () => {
         await settle(page);
         await shoot(page, 'doc-42-search-query');
         await capture(page, '/analytics', 'doc-43-analytics');
-        await capture(page, `/analytics/project/${PROJECT}`, 'doc-44-analytics-project');
+        await capture(page, '/analytics?tab=delivery', 'doc-61-analytics-delivery');
+        await capture(page, '/analytics?tab=workflows', 'doc-62-analytics-workflows');
+        await capture(page, '/analytics?tab=spend', 'doc-63-analytics-spend');
+        await capture(page, '/analytics/project/an-store', 'doc-44-analytics-project');
     });
 
     test('reminders, scratch pad, notifications, guard-rails', async ({ page }) => {
@@ -324,6 +390,51 @@ test.describe('@guide capture the user-guide screenshots', () => {
         await capture(page, '/scratch-pad', 'doc-46-scratch-pad', text('Release checklist'));
         await capture(page, '/notifications?tab=in-app', 'doc-47-notifications');
         await capture(page, '/guardrails', 'doc-48-guardrails', text(/env files/i));
+    });
+
+    test('assistant chat', async ({ page }) => {
+        await open(page, '/chat', 'doc-64-chat');
+        await page.getByText('This week in Billing').first().click();
+        await expect(page.getByText(/tomorrow at 09:00/i).first()).toBeVisible();
+        await settle(page);
+        await shoot(page, 'doc-64-chat', 'window');
+    });
+
+    test('runners', async ({ page }) => {
+        for (const r of await api<Array<{ id: string }>>(page, '/api/runners')) await page.request.delete(`${API}/api/runners/${r.id}`);
+        const tools = { node: '24.21.0', java: '21.0.5', docker: '28.3.2', python: '3.13.1' };
+        const ready = { claude: true, copilot: true, gh: true, tools, versions: { claude: '2.1.357', copilot: '1.4.0', gh: '2.83.1', git: '2.52.0' } };
+        const signedIn = { gh: true, glab: null, claude: true, codex: null, copilot: true, gemini: null, opencode: null };
+        const mac = await connectRunner(await registerRunner(page.request, 'alex-macbook'), caps({ ...ready, arch: 'arm64', logged_in: signedIn }), { os: 'darwin', hostname: 'alex-macbook.local', workspace_path: '/Users/alex/atlas' });
+        const linux = await connectRunner(await registerRunner(page.request, 'build-server'), caps({ ...ready, logged_in: signedIn }), { os: 'linux', hostname: 'build-01.acme.example', workspace_path: '/srv/atlas' });
+        try {
+            await capture(page, '/runners', 'doc-65-runners', text('alex-macbook'));
+            await capture(page, `/runners/${mac.runnerId}`, 'doc-66-runner-detail', text('alex-macbook'));
+            await capture(page, '/admin/runners', 'doc-67-admin-runners', text('build-server'));
+        } finally {
+            await mac.close();
+            await linux.close();
+        }
+    });
+
+    test('admin', async ({ page }) => {
+        await capture(page, '/admin/users', 'doc-68-admin-people', text('Priya Nair'));
+        await capture(page, '/admin/teams', 'doc-69-admin-teams', text('Storefront'));
+        await capture(page, '/admin/sso', 'doc-70-admin-sso');
+        await capture(page, '/admin/budgets', 'doc-71-admin-budgets');
+        await capture(page, '/admin/audit', 'doc-72-admin-audit');
+        await capture(page, '/admin/assistant', 'doc-73-admin-assistant');
+        await capture(page, '/admin/config-repo', 'doc-74-admin-config-repo');
+        await capture(page, '/settings?tab=connections', 'doc-75-connections');
+        await capture(page, '/admin/org', 'doc-76-admin-org');
+    });
+
+    test('on a phone', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        for (const [path, name] of [['/', 'doc-77-phone-dashboard'], ['/tasks', 'doc-78-phone-tasks'], ['/tasks/ACM-1', 'doc-79-phone-task']] as const) {
+            await open(page, path, name);
+            await shoot(page, name, 'window');
+        }
     });
 
     test('shortcuts and 404', async ({ page }) => {

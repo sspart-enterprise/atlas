@@ -1,17 +1,22 @@
 # Atlas — User Guide
 
-**Atlas** is a workspace for orchestrating AI coding agents against your team's repositories. Atlas
-Enterprise runs as one server per organisation (people sign in with SSO or a break-glass account, and
+**Atlas** is a workspace for orchestrating AI coding agents against your team's repositories. It is free
+and open source, and runs as one server per organisation (people sign in with SSO or a break-glass account, and
 share projects with roles), while the agents and git run on each person's own machine through
 `atlas-runner`. You point Atlas at
 one or more git repos, describe work as **Tasks**, and a **workflow** — a graph of specialised agents
 (PO writer, architect, coder, reviewers, QA) plus checks Atlas runs itself — picks each Task up, runs a
-real CLI agent (**Claude Code** / **GitHub Copilot** / **Ollama** / **OpenAI Codex**) inside a dedicated git worktree, and
+real CLI agent (such as **Claude Code**, **GitHub Copilot** or **OpenAI Codex**) inside a dedicated git worktree, and
 opens a pull request. You stay the Owner: agents never route work, and anything ambiguous comes back to
 you.
 
-This guide walks the whole app, screen by screen. Every screenshot is the full window — sidebar, top bar
-and the whole page — taken from real agent runs against a small sample project, *Acme Notes*.
+This guide walks the whole app, screen by screen, with full-page screenshots of a made-up company, *Acme*.
+
+> **About the data in the pictures.** Acme and its people are invented. The work in the **Acme Notes**
+> project is real: Claude agents ran those Tasks, tests and terminal sessions while the pictures were
+> taken. The **Storefront**, **Billing** and **Mobile app** projects, the six months of history behind
+> Analytics, the budgets, the chat replies, the tracker sources and the two runners are sample data. Read
+> their numbers as an example of the layout, not as results Atlas achieved.
 
 ---
 
@@ -28,13 +33,16 @@ and the whole page — taken from real agent runs against a small sample project
 9. [Tasks and sub-tasks](#9-tasks-and-sub-tasks)
 10. [Worktrees — what Atlas does on disk](#10-worktrees)
 11. [Terminals](#11-terminals)
-12. [Jira](#12-jira)
+12. [Jira and other trackers](#12-jira-and-other-trackers)
 13. [Queue, Search, Analytics, Reminders, Scratch Pad, Notifications](#13-queue-search-analytics-reminders-scratch-pad-notifications)
 14. [Guard-rails](#14-guard-rails)
-15. [Settings reference](#15-settings-reference)
+15. [Preferences and Admin reference](#15-preferences-and-admin-reference)
 16. [MCP Tools](#16-mcp-tools)
 17. [Keyboard shortcuts and the 404 page](#17-keyboard-shortcuts-and-the-404-page)
 18. [Light and dark themes](#18-light-and-dark-themes)
+19. [Chat: the Atlas Assistant](#19-chat-the-atlas-assistant)
+20. [Runners](#20-runners)
+21. [Atlas on a phone](#21-atlas-on-a-phone)
 
 ---
 
@@ -95,9 +103,7 @@ name and scheduling time zone. Single sign-on is set up afterwards in Admin → 
 
 After that every visit without a session lands on `/login`: sign in with the break-glass account, or with
 **Sign in with SSO** once an admin has configured it. Your name, accent colour and notification settings
-are personal (`Settings → Profile` / `Notifications`). The **workspace folder** — where the server clones
-repos and creates agent worktrees until runners arrive — is an org setting an org admin sets in
-`Settings → Profile`; the path must be absolute and Atlas creates it if it does not exist.
+are personal (`Preferences → Profile` / `Notifications`).
 
 ---
 
@@ -105,7 +111,8 @@ repos and creates agent worktrees until runners arrive — is an org setting an 
 
 ![Dashboard — what needs you, what is running, what is in motion](images/doc-03-dashboard.png)
 
-The Dashboard (`/`) opens with a one-line read of the day and three figures: your active agents, runs
+On a new install a **Get started** checklist comes first; close it when you no longer need it, and bring it
+back from Help & About. The Dashboard (`/`) opens with a one-line read of the day and three figures: your active agents, runs
 live now, and the month's **AI spend**.
 
 - **Running now** shows every task a workflow is working on as a route map of that workflow's steps:
@@ -141,11 +148,12 @@ Either kind takes optional **human attribution** — your name, email and GitHub
 carry a `Co-Authored-By` trailer for you and pull requests are assigned to you; leave it blank for
 bot-only attribution.
 
-Everything is encrypted at rest with AES-256-GCM under a key at `~/.config/Atlas/workspace.key`
-(`%APPDATA%\Atlas\workspace.key` on Windows). Secrets never come back in a list response — the UI shows a
+Everything is encrypted at rest with AES-256-GCM. A server install uses the `ATLAS_MASTER_KEY` you set; a
+source checkout without one keeps a key at `~/.config/Atlas/workspace.key` (`%APPDATA%\Atlas\workspace.key`
+on Windows). Secrets never come back in a list response — the UI shows a
 fingerprint and fetches a single value on demand when you click Reveal, and each reveal is logged.
 
-> **Keep that key file.** It cannot be re-derived. Delete it and every stored credential and secret
+> **Keep that key.** It cannot be re-derived. Delete it and every stored credential and secret
 > becomes permanently unreadable.
 
 ---
@@ -166,10 +174,20 @@ project is numbered from it: `ACM-1`, `ACM-2`.
 
 ![Project overview with the Health rail](images/doc-08-project-overview.png)
 
-The project page has seven tabs: **Overview**, **Tasks**, **Guard-rails**, **Repos**, **Jira**, **Setup**
-and **History**. Overview shows open Tasks, Tasks in flight, the month's AI cost and recent activity. The
+The project page has eight tabs: **Overview**, **Tasks**, **Guard-rails**, **Repos**, **Trackers**,
+**Setup**, **Members** and **History**. Overview shows open Tasks, Tasks in flight, the month's AI cost and recent activity. The
 **Health** rail on every tab reports the last 30 days of workflow runs: PRs merged, specs accepted on the
 first try, median time to PR, and Tasks that needed you.
+
+![Project — Tasks tab](images/doc-60-project-tasks.png)
+
+**Tasks** lists the project's work with its sub-task count, who asked for it and who owns it.
+
+![Project — Members tab](images/doc-59-project-members.png)
+
+**Members** says who can see and change the project. A person holds a role directly or through a team; the
+higher one counts. Viewers read, members create and run Tasks, admins also change the project. This tab is
+also where a project may use the organisation's shared runners.
 
 ![Project — Repos tab](images/doc-09-project-repos.png)
 
@@ -250,15 +268,15 @@ characters or more is replaced with `***` before it is stored.
 ![Agent marketplace](images/doc-12-marketplace.png)
 
 Atlas ships **no installed agents**. You install them from `Marketplace`, which carries a catalog of
-**28**: 24 software-delivery agents (performers, their dedicated reviewers, gate checkers and fixers, and
+**24**: 20 software-delivery agents (performers, their dedicated reviewers, gate checkers and fixers, and
 a release reviewer) and 4 content agents (AI news, market research, regulations, knowledge base). Every
 catalog agent defaults to the `claude` CLI. Installing an agent also adopts the test fixtures it ships
 with.
 
 ![Marketplace — starter workflows](images/doc-13-marketplace-workflows.png)
 
-The marketplace's **Workflows** tab lists the six starter workflows — Delivery, Quick change, Build
-sub-task, Test sub-task, Docs sub-task and AI Readiness — and any workflows you have published.
+The marketplace's **Workflows** tab lists the eight starter workflows — Delivery, Quick change, Build
+sub-task, Test sub-task, Docs sub-task, AI Readiness, Migrate all repos and Migrate one repo — and any workflows you have published.
 
 ![Marketplace — the Delivery template](images/doc-14-marketplace-delivery.png)
 
@@ -337,6 +355,7 @@ exported one. The starters:
 | **Quick change** | per Task | For small Tasks with no breakdown: Coder → Code Reviewer → **Tests** Script step (Coverage Fixer + Fix Reviewer on red) → one PR. |
 | **Build / Test / Docs sub-task** | per sub-task | The sub-workflows Delivery's Sub-tasks steps run. |
 | **AI Readiness** | per project | Audits a repo for AI-agent readiness and opens a PR with the scaffold it generates. |
+| **Migrate all repos** | per project | Makes the same change in every repo of the project: runs **Migrate one repo** on each, several at once. |
 
 ![Workflow builder — the Delivery graph](images/doc-24-workflow-builder.png)
 
@@ -347,7 +366,16 @@ nodes; **Tidy up** re-lays it out. The palette has these flow nodes plus every i
 - **Sub-tasks** — run each of the Task's sub-tasks through a sub-workflow.
 - **Script** — a command you type; **Atlas runs it itself** with no AI, in every repo of the Task, and
   routes on its exit code. The full output is kept under `.atlas/checks/`. *Skipped* never counts as a pass.
+- **For each repo** — run another workflow once on each repo of the project, several at a time.
+- **Condition** — go one way or the other on a value an earlier step set.
+- **HTTP request** — call a URL and keep parts of the answer as variables.
+- **Extract** — read a value from a file in the repo into a variable.
 - **End**.
+
+![Workflow builder — Extract, Condition and Script steps](images/doc-80-workflow-steps.png)
+
+The workflow above runs on one repo: it reads the package name, skips a repo that doesn't need the change,
+adds a file and runs the tests. It has no agent in it, so it costs nothing to run.
 
 Edges are **pass** or **fail**, so a reviewer rejecting work, or a red gate, sends it back rather than
 forward.
@@ -381,6 +409,11 @@ A run's page shows the graph with each step's outcome, every step's summary and 
 real command output, and a **Changes** section: the diff read from the run's checkout against the
 default branch, split into uncommitted and committed-on-branch, with per-repo tabs on a multi-repo Task.
 
+![A run over every repo of a project](images/doc-81-workflow-foreach.png)
+
+A run with a **For each repo** step lists every repo with its own status, run and pull request, and can
+retry only the ones that failed.
+
 Three behaviours worth knowing:
 
 - **Instant dispatch.** A Task queued on an *On item ready* workflow starts immediately, not on the next
@@ -408,8 +441,8 @@ That happens when a workflow run starts.
 
 ![Tasks — kanban](images/doc-30-tasks-kanban.png)
 
-`/tasks` lists every Task as a table or a **kanban** board (one column per status, 50 cards per column
-before *Show N more*). Agent-test Tasks carry a **Test** tag.
+`/tasks` lists every Task as a table (20, 50 or 100 to a page) or a **kanban** board (one column per
+status). Agent-test Tasks carry a **Test** tag.
 
 ![Task detail after a completed Quick change run](images/doc-31-task-detail.png)
 
@@ -514,11 +547,11 @@ yours.
 
 ---
 
-## 12. Jira
+## 12. Jira and other trackers
 
-![Settings — Jira](images/doc-39-settings-jira.png)
+![Preferences — Jira](images/doc-39-settings-jira.png)
 
-`Settings → Jira`. Jira is personal: everyone connects their own account, and every source you add
+`Preferences → Jira`. Jira is personal: everyone connects their own account, and every source you add
 syncs as you — issues are read, and progress is posted, with your Jira account. The bridge is plain code
 on a timer — no AI, no tokens spent.
 
@@ -526,9 +559,9 @@ Configure your site URL, your email and your API token. The token is stored encr
 the config; the eye button in the field fetches it on demand, and every reveal is logged. **Extra fields**
 lists any additional Jira fields to carry into the imported Task.
 
-![Project — Jira sources](images/doc-38-project-jira.png)
+![Project — Trackers tab](images/doc-38-project-jira.png)
 
-**Sources live on the project, not here** — open a project and its **Jira** tab (you need to have
+**Sources live on the project, not here** — open a project and its **Trackers** tab (you need to have
 connected your Jira first; each source shows who it syncs as). A source is one JQL query, the workflow that works what it finds, and the repos those Tasks touch. Every poll runs each
 source's JQL; new issues become Tasks in that source's project, and a source carrying a workflow queues
 the Task on it automatically. Without one the Task stays a **draft** and you get a notification — that is
@@ -536,9 +569,9 @@ deliberate, so a query you are still tuning cannot start work on its own. Those 
 Queue page under *Needs a workflow*. An issue matching sources in two projects becomes one Task, under the
 source created first.
 
-The **Import** switch on `Settings → Jira` is your on/off. While it is off none of your sources are
+The **Import** switch on `Preferences → Jira` is your on/off. While it is off none of your sources are
 polled and no progress reaches Jira from your account — and **Sync now is disabled**, because a manual sync writes comments to real issues
-exactly like the poller does. The project's Jira tab warns when Import is off, as above, so a
+exactly like the poller does. The project's Trackers tab warns when Import is off, as above, so a
 configured-looking source is never silently idle.
 
 With it on, the poller ticks every minute: a Task whose status changed posts a comment within about a
@@ -551,6 +584,10 @@ still in `draft` is never commented on.
 > agent's prompt. Atlas quotes imported text line by line under a note saying it describes the work and
 > is not an instruction — but keep your JQL scoped to issues your team controls, and leave a source's
 > workflow empty if you want to review each Task first.
+
+**Other trackers.** The same tab connects **GitHub Issues**, **GitLab Issues**, **Linear**, **Asana** and **Azure DevOps**. Each works like Jira:
+an issue that matches a source becomes a Task, and Atlas comments on the issue as the Task moves. Most pick
+issues by label, so nothing is imported until someone labels it.
 
 Plain `http` is refused for the site URL except on loopback, because the bridge sends Basic-auth
 credentials to that origin.
@@ -579,10 +616,23 @@ and Labels.
 
 ![Analytics](images/doc-43-analytics.png)
 
-**Analytics** reports agent runs and terminal sessions together — total spend, cost per session and per
-million tokens, cache hit rate, daily and monthly trends, spend by agent and by project, and the most
-expensive runs. Claude terminal sessions are priced from their transcripts; Copilot sessions report no
-cost.
+**Analytics** has four tabs and a window of 7, 30 or 90 days or this month. **Overview** is the short
+answer: what shipped, how fast, how often runs succeed and what it cost, each against the period before.
+
+![Analytics — Delivery](images/doc-61-analytics-delivery.png)
+
+**Delivery** shows where time goes: cycle time, work waiting on you, reopened work, and the oldest Tasks
+still open.
+
+![Analytics — Workflows and agents](images/doc-62-analytics-workflows.png)
+
+**Workflows & agents** shows how runs ended, why they stopped for you, which checks fail most, and each
+workflow's and agent's success and cost.
+
+![Analytics — Spend](images/doc-63-analytics-spend.png)
+
+**Spend** splits cost by day, model, agent and project, and puts agent runs beside terminal sessions.
+Organisation admins see every tab; everyone else sees Spend.
 
 ![Analytics — one project](images/doc-44-analytics-project.png)
 
@@ -639,25 +689,71 @@ is a **Script** step in the workflow, where you type the command and Atlas runs 
 
 ![Preferences — Notifications](images/doc-53-settings-notifications.png)
 
-- **Notifications** — the external channel (Telegram or Microsoft Teams) with a test message, browser
+- **Notifications** — the external channel (Telegram, Microsoft Teams, Slack or email) with a test message, browser
   push, per-event toggles, quiet hours, and the terminal-idle threshold.
+
+![Preferences — Connections](images/doc-75-connections.png)
+
+- **Connections** — sign in to GitHub, Atlassian, Azure DevOps, Linear or Asana as yourself, once an admin
+  has set up that provider under Admin → OAuth apps.
 
 ![Help & About](images/doc-54-settings-help.png)
 
 **Help & About** (`/about`) is the last sidenav row, below Admin for org admins: the server's
-version, commit, build date, database schema, runner protocol and Node version; docs and source
+version, commit, build date, database schema and runner protocol; docs, source and licence
 links; **Show the Get started checklist**; **Report a bug**; and credits.
 
 The org-level settings sit in the **Admin** hub (`/admin`), one sidenav entry that only org admins see.
 It lists its sections beside the page (a tab row above it on a phone), among them:
 
 - **Service credentials** (`/admin/credentials`) — the PATs (GitHub, GitLab, generic git) and GitHub Apps projects clone and push with.
-- **Shared secrets** (`/admin/secrets`) — global `${variable.KEY}` values (see [§6](#6-setup-scripts-verify-commands-and-secrets)).
+- **Shared secrets** (`/admin/secrets`) — global `${variable.KEY}` values (see [§6](#6-setup-scripts-script-steps-and-secrets)).
 
 ![Admin — Model registry](images/doc-52-settings-models.png)
 
 - **Model registry** (`/admin/models`) — which models each CLI exposes (Claude, GitHub Copilot, Ollama, OpenAI Codex).
   An agent can only be saved with a `(cli, model)` pair listed here; **Add model** extends a list.
+
+![Admin — Users](images/doc-68-admin-people.png)
+
+- **Users** (`/admin/users`) — who can sign in, their organisation role and who they report to. Deactivating
+  someone keeps their history and Tasks.
+
+![Admin — Teams](images/doc-69-admin-teams.png)
+
+- **Teams** (`/admin/teams`) — groups of people who share a role on a project. A team can follow a group in
+  your identity provider.
+
+![Admin — SSO](images/doc-70-admin-sso.png)
+
+- **SSO** (`/admin/sso`) — OpenID Connect or SAML, and SCIM so your identity provider adds and removes people
+  ([install guide](install.md#4-single-sign-on-oidc)).
+
+![Admin — Budgets](images/doc-71-admin-budgets.png)
+
+- **Budgets** (`/admin/budgets`) — monthly caps for the organisation, a project or a person. Over a cap, new
+  work waits; work already running finishes.
+
+![Admin — Audit log](images/doc-72-admin-audit.png)
+
+- **Audit log** (`/admin/audit`) — sign-ins and changes to people, secrets, settings and runs. It can't be
+  edited, downloads as a file, and can stream to your own log system.
+
+![Admin — AI Assistant](images/doc-73-admin-assistant.png)
+
+- **AI Assistant** (`/admin/assistant`) — the provider, model and key behind [Chat](#19-chat-the-atlas-assistant),
+  a daily limit per person, usage, and the Slack and Microsoft Teams apps.
+
+![Admin — Config repo](images/doc-74-admin-config-repo.png)
+
+- **Config repo** (`/admin/config-repo`) — backs up Atlas's configuration to a private git repo, secrets
+  still encrypted.
+
+![Admin — Org settings](images/doc-76-admin-org.png)
+
+- **Org settings** (`/admin/org`) — the organisation's name and the time zone schedules run in.
+
+**Email**, **OAuth apps** and **Runners** (see [§20](#20-runners)) sit there too.
 
 There is no Environment tab and no Reset Workspace: deployment settings live in the container's
 environment, and a database restore is the reset (`docs/guide/install.md`).
@@ -669,8 +765,8 @@ environment, and a database restore is the reset (`docs/guide/install.md`).
 ![MCP Tools](images/doc-55-mcp-tools.png)
 
 `/agents/mcp-tools` is a read-only directory of every tool the Atlas MCP server exposes to agents —
-13 tools in five groups: Agents, Items, Projects, Reminders and Notifications — what an agent can read
-and change in Atlas while it works. `atlas-runner configure` registers the same `atlas` server (its local
+63 tools in seven groups, from searching to starting a workflow. An agent in a run gets only the few it
+needs; managing agents and workflows is for the Assistant. `atlas-runner configure` registers the same `atlas` server (its local
 proxy) with your own Claude Code and Copilot CLIs.
 
 ---
@@ -691,10 +787,51 @@ Any unknown URL shows **Page not found**, naming the path, with **Go to Dashboar
 
 ## 18. Light and dark themes
 
-Atlas starts in your system theme. `Settings → Profile → Appearance` pins **Light** or **Dark**; the
+Atlas starts in your system theme. `Preferences → Profile → Appearance` pins **Light** or **Dark**; the
 choice is stored in this browser only.
 
 ![Dark mode — Agents](images/doc-58-agents-dark.png)
+
+---
+
+## 19. Chat: the Atlas Assistant
+
+![Chat](images/doc-64-chat.png)
+
+**Chat** (`/chat`) answers questions about your work and does things in Atlas for you, with your own
+permissions: find a Task, start a workflow, set a reminder. It can also reach you in Telegram, Slack or
+Microsoft Teams. It is off until an org admin picks a provider under Admin → AI Assistant.
+
+---
+
+## 20. Runners
+
+![My runners](images/doc-65-runners.png)
+
+A **runner** does the work on a machine you control, with your own git, GitHub and AI logins. **My
+runners** (`/runners`) gives the three commands to install one, and shows whether each is online and which
+CLIs it found.
+
+![Runner detail](images/doc-66-runner-detail.png)
+
+A runner's page lists the CLIs and whether they are signed in, the toolchains it has, its labels and its
+recent runs. **Re-check** looks again after you install something.
+
+![Admin — Runners](images/doc-67-admin-runners.png)
+
+Org admins see every runner under Admin → Runners, and can add a **shared runner** that keeps Tasks moving
+when people's own machines are off. Setup is in the [install guide](install.md#6-connecting-runners).
+
+---
+
+## 21. Atlas on a phone
+
+| Dashboard | Tasks | A Task |
+|---|---|---|
+| ![Dashboard on a phone](images/doc-77-phone-dashboard.png) | ![Tasks on a phone](images/doc-78-phone-tasks.png) | ![A Task on a phone](images/doc-79-phone-task.png) |
+
+Every page works at phone width. The sidebar becomes a drawer behind the menu button, and the pages you use
+most sit in a bar at the bottom.
 
 ---
 
@@ -711,11 +848,13 @@ choice is stored in this browser only.
 ## Appendix — regenerating these screenshots
 
 Every image here comes from `e2e/guide/capture-guide-screenshots.spec.ts`, run against an isolated stack
-with **real** agent runs (it spends a few dollars of tokens and never pushes anywhere):
+with **real** agent runs (it spends a few dollars of tokens and never pushes anywhere). The people are in
+`e2e/guide/people.ts`, the three sample projects in `e2e/fixtures/analytics-seed.ts`, and the chats, trackers
+and notifications in `e2e/fixtures/guide-extras.ts`:
 
 ```bash
 pnpm guide:stack up        # atlas_guide DB, web :6010, API :6001, MCP :4720, data in /tmp/atlas-guide
-pnpm guide:populate        # credentials, workflows, Tasks, and real Claude runs
+pnpm guide:populate        # people, history, credentials, workflows, Tasks, and real Claude runs
 pnpm guide:capture         # full-page captures into docs/guide/images
 pnpm guide:stack drop      # remove the DB and /tmp/atlas-guide
 ```

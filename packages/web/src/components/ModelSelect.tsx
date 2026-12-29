@@ -1,3 +1,4 @@
+import Box from '@mui/material/Box';
 import type { AgentCli, ICliModel } from '@atlas/shared';
 import { SspartSelect } from '@sspart/ui/inputs';
 import { useCliModels } from '../hooks/useCliModels.js';
@@ -23,31 +24,34 @@ export function ModelSelect({ cli, value, onChange, showLabel = false }: Props) 
     const known = models.some((m) => m.model_name === value);
 
     return (
-        <SspartSelect
-            {...(showLabel ? { label: 'Model' } : { 'aria-label': 'Model' })}
-            value={models.length > 0 ? value : ''}
-            onChange={onChange}
-            options={[
-                ...(models.length === 0 || !value
-                    ? [
-                          {
-                              value: '',
-                              label:
-                                  models.length > 0
-                                      ? 'Pick a model…'
-                                      : 'No models registered for this CLI',
-                              disabled: true,
-                          },
-                      ]
-                    : []),
-                ...models.map((m) => ({
-                    value: m.model_name,
-                    label: m.note ? `${m.model_name} · ${m.note}` : m.model_name,
-                })),
-                ...(models.length > 0 && value && !known
-                    ? [{ value, label: `${value} · current (not in registry)`, disabled: true }]
-                    : []),
-            ]}
-        />
+        // A model's note is a sentence; SspartSelect would run it under the arrow.
+        <Box sx={{ '& .MuiSelect-select span': { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' } }}>
+            <SspartSelect
+                {...(showLabel ? { label: 'Model' } : { 'aria-label': 'Model' })}
+                value={models.length > 0 ? value : ''}
+                onChange={onChange}
+                options={[
+                    ...(models.length === 0 || !value
+                        ? [
+                              {
+                                  value: '',
+                                  label:
+                                      models.length > 0
+                                          ? 'Pick a model…'
+                                          : 'No models registered for this CLI',
+                                  disabled: true,
+                              },
+                          ]
+                        : []),
+                    ...models.map((m) => ({
+                        value: m.model_name,
+                        label: m.note ? `${m.model_name} · ${m.note}` : m.model_name,
+                    })),
+                    ...(models.length > 0 && value && !known
+                        ? [{ value, label: `${value} · current (not in registry)`, disabled: true }]
+                        : []),
+                ]}
+            />
+        </Box>
     );
 }

@@ -1,7 +1,8 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { db } from '../../packages/api/src/db/kysely-client.js';
+import { HISTORY_TITLES, SUB_TASK_AREAS, SUB_TASK_TITLES } from './history-titles.js';
 import { marketplaceService, MarketplaceSlugTakenError } from '../../packages/api/src/services/marketplace.js';
 
 // Realistic analytics data for the e2e stack, so the REAL API computes every
@@ -30,17 +31,17 @@ import { marketplaceService, MarketplaceSlugTakenError } from '../../packages/ap
 // are not on github.com (the PR-state tick would try to fetch them).
 
 const url = process.env['DATABASE_URL'] ?? '';
-if (!/\/atlas_e2e(\?|$)/.test(url)) {
-    throw new Error(`analytics-seed only writes to atlas_e2e, got ${url || '(unset)'}`);
+if (!/\/(atlas_e2e|atlas_guide)(\?|$)/.test(url)) {
+    throw new Error(`analytics-seed only writes to atlas_e2e or atlas_guide, got ${url || '(unset)'}`);
 }
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const INSTALLED_FILE = join(ROOT, 'e2e-logs', 'analytics-seed-agents.json');
 
 const PROJECTS = [
-    { id: 'an-store', name: 'Storefront', prefix: 'SHP', repo: 'storefront' },
-    { id: 'an-billing', name: 'Billing', prefix: 'BIL', repo: 'billing' },
-    { id: 'an-mobile', name: 'Mobile app', prefix: 'MOB', repo: 'mobile' },
+    { id: 'an-store', name: 'Storefront', prefix: 'SHP', repo: 'storefront', about: 'The online shop: catalogue, search, basket and checkout.' },
+    { id: 'an-billing', name: 'Billing', prefix: 'BIL', repo: 'billing', about: 'Invoices, payments, refunds and revenue reports.' },
+    { id: 'an-mobile', name: 'Mobile app', prefix: 'MOB', repo: 'mobile', about: 'The shopping app for iPhone and Android.' },
 ] as const;
 const PROJECT_IDS = PROJECTS.map((p) => p.id);
 
@@ -107,6 +108,7 @@ async function seed(): Promise<void> {
             if (!(err instanceof MarketplaceSlugTakenError)) throw err;
         }
     }
+    mkdirSync(join(ROOT, 'e2e-logs'), { recursive: true });
     writeFileSync(INSTALLED_FILE, JSON.stringify(installed));
     // A `done` names every required checklist row it ticked; without them the
     // scorecard replays each `done` as a send-back.
@@ -138,34 +140,38 @@ async function seed(): Promise<void> {
     });
 
     for (const p of PROJECTS) {
-        await db.insertInto('projects').values({ id: p.id, name: p.name, issue_key_prefix: p.prefix, description: `${p.name} (analytics fixture)` }).execute();
+        await db.insertInto('projects').values({ id: p.id, name: p.name, issue_key_prefix: p.prefix, description: p.about }).execute();
         await db
             .insertInto('project_repos')
             .values({ id: p.id, project_id: p.id, name: p.repo, git_path: `/tmp/atlas-e2e-analytics/${p.repo}`, git_url: '', default_branch: 'main', clone_status: 'ready', position: 0 })
             .execute();
     }
     const WORKFLOWS = [
-        { id: 'wf-an-delivery', name: 'Delivery', input_kind: 'item' },
-        { id: 'wf-an-quick', name: 'Quick change', input_kind: 'item' },
-        { id: 'wf-an-build', name: 'Build', input_kind: 'sub_task' },
+        { id: 'wf-an-delivery', name: 'Delivery', input_kind: 'item', about: 'Architect, Coder and Code Reviewer, then the tests.' },
+        { id: 'wf-an-quick', name: 'Quick change', input_kind: 'item', about: 'Small changes that need no design step.' },
+        { id: 'wf-an-build', name: 'Build', input_kind: 'sub_task', about: 'Builds one sub-task on its Task\'s branch.' },
     ];
     for (const w of WORKFLOWS) {
         await db
             .insertInto('workflows')
-            .values({ id: w.id, project_id: 'an-store', name: w.name, graph, input_kind: w.input_kind, trigger: 'manual', created_at: iso(NOW - 110 * DAY) } as never)
+            .values({ id: w.id, project_id: 'an-store', name: w.name, description: w.about, max_parallel_runs: 8, graph, input_kind: w.input_kind, trigger: 'manual', created_at: iso(NOW - 110 * DAY) } as never)
             .execute();
     }
 
-    const TITLES = [
-        'Add saved carts for signed-in shoppers', 'Retry failed webhook deliveries', 'Paginate the order history API',
-        'Show tax breakdown on invoices', 'Fix currency rounding on refunds', 'Dark-mode contrast on settings tabs',
-        'Cache product images at the edge', 'Rate-limit the login endpoint', 'Export invoices as CSV',
-        'Push notifications for shipped orders', 'Offline mode for the cart screen', 'Upgrade the payments SDK',
-        'Search: rank exact title matches first', 'Migrate billing jobs to the queue worker', 'Fix timezone drift in the weekly digest',
-        'Add coupon codes at checkout', 'Audit log for refunds', 'Speed up the catalogue import',
-        'Accessible labels on the checkout form', 'Prorate plan changes mid-cycle', 'Biometric login on Android',
-        'Deep links into order details', 'Dunning emails for failed renewals', 'Inventory sync with the warehouse API',
-    ];
+    // Who the work belongs to: on the guide stack each project gets a third of the people. e2e has none.
+    const members = new Map<string, string[]>();
+    if (/\/atlas_guide(\?|$)/.test(url)) {
+        const people = await db.selectFrom('users').select('id').where('status', '=', 'active').orderBy('created_at').execute();
+        for (const [i, u] of people.entries()) {
+            const p = PROJECTS[i % 3] ?? PROJECTS[0];
+            members.set(p.id, [...(members.get(p.id) ?? []), u.id]);
+            await db.insertInto('project_members').values({ project_id: p.id, user_id: u.id, role: i < 3 ? 'admin' : 'member' }).execute();
+        }
+    }
+    const ownerOf = (projectId: string, n: number): string | null => {
+        const m = members.get(projectId) ?? [];
+        return m[n % Math.max(m.length, 1)] ?? null;
+    };
 
     type Ev = { item_id: string; from_value: string | null; to_value: string; at: number };
     const items: Record<string, unknown>[] = [];
@@ -268,6 +274,8 @@ async function seed(): Promise<void> {
     for (let t = 0; t < TASKS; t++) {
         const project = PROJECTS[t % 3] ?? PROJECTS[0];
         const id = nextId(project.id);
+        const title = HISTORY_TITLES[t % 3]?.[Math.floor(t / 3)] ?? id;
+        const owner = ownerOf(project.id, Math.floor(t / 3));
         const isTest = t === 7 || t === 40;
         // The newest Tasks are still moving; one in ten never leaves draft/ready.
         const created = NOW - (isTest ? between(5, 25) : r() < 0.16 ? between(0.3, 9) : between(4, 185)) * DAY;
@@ -327,9 +335,9 @@ async function seed(): Promise<void> {
         events.push(...walk);
         const firstIp = walk.find((e) => e.to_value === 'in_progress')?.at ?? null;
         items.push({
-            id, project_id: project.id, type: 'task', title: `${TITLES[t % TITLES.length]}${t >= TITLES.length ? ` (${Math.floor(t / TITLES.length) + 1})` : ''}`,
-            description: 'Analytics fixture Task.', status, priority, is_test: isTest,
-            ...(isTest ? { title: `Agent test: fixture ${t}` } : {}),
+            id, project_id: project.id, type: 'task', title,
+            description: `${title}. Keep the public API as it is and cover the change with tests.`, owner_user_id: owner, reporter_user_id: owner, status, priority, is_test: isTest,
+            ...(isTest ? { title: `Agent test: docs-only change ${t}` } : {}),
             started_at: firstIp ? iso(firstIp) : null, created_at: iso(created), updated_at: iso(at),
         });
         if (!isTest && r() < 0.18) {
@@ -362,7 +370,7 @@ async function seed(): Promise<void> {
             }
             items.push({
                 id: sid, project_id: project.id, type: 'sub_task', parent_id: id, parent_type: 'task',
-                title: `Sub-task ${s + 1} of ${id}`, status: sStatus, priority: 'normal', sort_order: s,
+                title: big ? `${SUB_TASK_TITLES[s % 8]}: ${SUB_TASK_AREAS[Math.floor(s / 8)]}` : SUB_TASK_TITLES[s], owner_user_id: owner, status: sStatus, priority: 'normal', sort_order: s,
                 created_at: iso((life0?.start ?? created) - 10 * MIN), updated_at: iso(sDone ?? sStart ?? created),
             });
             if (life0 && sStart < NOW) subs.push({ id: sid, start: sStart, done: sDone });
@@ -481,7 +489,7 @@ async function seed(): Promise<void> {
         const input = Math.round(between(30_000, 400_000));
         const copilot = s % 5 === 4;
         sessions.push({
-            id: `an-cli-${s + 1}`, project_id: project.id, title: pick(['Debug flaky checkout test', 'Spike: queue worker', 'Review billing PR', 'Tidy up the mobile nav', 'Investigate slow import']),
+            id: `an-cli-${s + 1}`, project_id: project.id, user_id: ownerOf(project.id, Math.floor(s / 3)), title: pick(['Debug flaky checkout test', 'Spike: queue worker', 'Review billing PR', 'Tidy up the mobile nav', 'Investigate slow import']),
             status: 'closed', model: copilot ? 'gpt-5.4' : pick(['claude-opus-5-5', 'claude-sonnet-5-5']), cli: copilot ? 'copilot' : 'claude',
             total_cost_usd: Number(between(0.15, 4.2).toFixed(4)), input_tokens: input, output_tokens: Math.round(input * 0.08),
             cache_read_tokens: Math.round(input * between(1, 6)), cache_creation_tokens: Math.round(input * 0.2),
@@ -504,6 +512,8 @@ async function seed(): Promise<void> {
     );
     await chunk(runs.filter((x) => !x['parent_workflow_run_id']), (c) => db.insertInto('workflow_runs').values(c as never).execute());
     await chunk(runs.filter((x) => x['parent_workflow_run_id']), (c) => db.insertInto('workflow_runs').values(c as never).execute());
+    const ownerByItem = new Map(items.map((i) => [i['id'], i['owner_user_id'] ?? null]));
+    for (const s of steps) s['triggered_by_user_id'] = ownerByItem.get(s['item_id']) ?? null;
     await chunk(steps, (c) => db.insertInto('agent_runs').values(c as never).execute());
     await chunk(gates, (c) => db.insertInto('run_gate_results').values(c as never).execute());
     await chunk(

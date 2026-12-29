@@ -16,6 +16,8 @@ import { SspartText } from '@sspart/ui/layout';
 
 const FEEDBACK_URL = 'https://github.com/sspart-enterprise/atlas/issues';
 const REPO_URL = 'https://github.com/sspart-enterprise/atlas';
+const NOTICE_URL = 'https://github.com/sspart-enterprise/atlas/blob/main/NOTICE';
+const LICENCE_URL = 'https://www.gnu.org/licenses/agpl-3.0.html';
 const DOCS_URL = 'https://github.com/sspart-enterprise/atlas/tree/main/docs';
 
 const LINK_SX = {
@@ -147,8 +149,15 @@ export function About() {
                     </FactRow>
                     <FactRow label="Source code">
                         <ExternalLink href={REPO_URL}>github.com/sspart-enterprise/atlas</ExternalLink>
+                    </FactRow>
+                    {/* Appropriate Legal Notices (AGPL section 0): copyright, no warranty, the right to convey, where the licence is. NOTICE relies on this row. */}
+                    <FactRow label="Licence">
+                        <ExternalLink href={LICENCE_URL}>GNU AGPL, version 3</ExternalLink>
+                        {' · '}
+                        <ExternalLink href={NOTICE_URL}>Additional terms</ExternalLink>
                         <SspartText variant='caption' tone='secondary' as='p' sx={{ mt: 0.25 }}>
-                            Atlas is free software under the GNU AGPL, version 3. It comes with no warranty.
+                            © 2026 Sspart Enterprise Private Limited. Atlas is free software: you may share and change it
+                            under this licence. It comes with no warranty.
                         </SspartText>
                     </FactRow>
                 </Box>
@@ -196,19 +205,18 @@ export function About() {
             <SettingsSection title="Credits">
                 <Box sx={GRID_SX}>
                     <FactRow label="Made by">
-                        <Attribution prefix={null} height={28} />
-                        <ExternalLink href="mailto:sspart.org@gmail.com">
-                            sspart.org@gmail.com
-                        </ExternalLink>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+                            <Attribution prefix={null} height={28} />
+                            <ExternalLink href="mailto:sspart.org@gmail.com">
+                                sspart.org@gmail.com
+                            </ExternalLink>
+                        </Box>
                     </FactRow>
                     <FactRow label="Thanks">
                         <Plain>
                             To everyone who tested early builds and filed issues, and to the
                             open-source community Atlas stands on.
                         </Plain>
-                    </FactRow>
-                    <FactRow label="Copyright">
-                        <Plain>© {new Date().getFullYear()} Sspart Enterprise Private Limited</Plain>
                     </FactRow>
                 </Box>
             </SettingsSection>

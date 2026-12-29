@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
@@ -19,7 +19,7 @@ import { useTasks, useTransitionTask } from '../hooks/useTasks.js';
 import { useProjects } from '../hooks/useProjects.js';
 import { useAgents } from '../hooks/useAgents.js';
 import { useCurrentUser } from '../hooks/useAuth.js';
-import { useProjectRoles } from '../hooks/useTeam.js';
+import { useProjectRoles, useUserChips } from '../hooks/useTeam.js';
 import { COLOR } from '../theme/colors.js';
 import type { IssueStatus, ITaskListItem, IWorkflow } from '@atlas/shared';
 import { PageFab, useSetPageTitle } from '../components/shell/index.js';
@@ -223,18 +223,27 @@ export function Tasks() {
         }
     }
 
+    const ownerOf = useUserChips();
     const ownerName = currentUser?.display_name ?? '';
     const ownerAccent = currentUser?.accent_color ?? COLOR.text.primary;
 
+    // Admins see other people's Tasks (ADR 0058), so "no agent" alone does not make a Task mine.
+    const myId = currentUser?.id;
+    const isMine = useCallback(
+        (e: { assignee_agent_id: string | null; owner_user_id?: string | null }) =>
+            e.assignee_agent_id === null && (e.owner_user_id ?? myId) === myId,
+        [myId]
+    );
+
     const filtered = useMemo(() => {
         return scopedTasks.filter((e) => {
-            if (filterKey === 'mine' && e.assignee_agent_id !== null) return false;
+            if (filterKey === 'mine' && !isMine(e)) return false;
             if (filterKey === 'ai' && e.assignee_agent_id === null) return false;
             if (statusFilter && e.status !== statusFilter) return false;
             if (searchQuery && !matchesSearch(e, searchQuery)) return false;
             return true;
         });
-    }, [scopedTasks, filterKey, statusFilter, searchQuery]);
+    }, [scopedTasks, filterKey, isMine, statusFilter, searchQuery]);
 
     // Selected Tasks a filter or search has hidden are not sent, counted or shown.
     const visibleSelected = useMemo(
@@ -254,10 +263,10 @@ export function Tasks() {
         });
         return {
             all: base.length,
-            mine: base.filter((e) => e.assignee_agent_id === null).length,
+            mine: base.filter(isMine).length,
             ai: base.filter((e) => e.assignee_agent_id !== null).length,
         };
-    }, [scopedTasks, statusFilter, searchQuery]);
+    }, [scopedTasks, isMine, statusFilter, searchQuery]);
 
     // The router commits URL changes in a transition, so a click handled before
     // it commits (open the Status menu, pick Ready) still sees the old `params`
@@ -366,6 +375,7 @@ export function Tasks() {
                             title: e.title,
                             status: e.status,
                             assignee_agent_id: e.assignee_agent_id,
+                            owner: ownerOf(e.owner_user_id),
                             locked: !roleOf(e.project_id).canWrite,
                         })) satisfies KanbanItem[]
                     }

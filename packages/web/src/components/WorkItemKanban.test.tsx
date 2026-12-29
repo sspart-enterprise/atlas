@@ -49,6 +49,24 @@ describe('WorkItemKanban', () => {
         expect(screen.getByText('Second card')).toBeInTheDocument();
     });
 
+    it("names each Task's own owner, and the viewer only when the owner is unknown", () => {
+        renderWithProviders(
+            <WorkItemKanban
+                items={[
+                    makeItem({ id: 'ATL-1', owner: { name: 'Priya Nair', accent_color: '#0A0A0A' } }),
+                    makeItem({ id: 'ATL-2', owner: null }),
+                ]}
+                agents={[]}
+                ownerName="Viewer"
+                ownerAccent="#0A0A0A"
+                onTransition={vi.fn()}
+                onOpen={vi.fn()}
+            />
+        );
+        expect(screen.getAllByText('Priya Nair')).toHaveLength(1);
+        expect(screen.getAllByText('Viewer')).toHaveLength(1);
+    });
+
     it('fires onOpen when a card is clicked', () => {
         const onOpen = vi.fn();
         renderWithProviders(

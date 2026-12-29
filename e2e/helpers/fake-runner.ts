@@ -65,7 +65,7 @@ export interface FakeRunner {
     close(): Promise<void>;
 }
 
-export async function connectRunner(token: string, capabilities: IRunnerCapabilities): Promise<FakeRunner> {
+export async function connectRunner(token: string, capabilities: IRunnerCapabilities, machine = { os: 'linux', hostname: 'e2e-box', workspace_path: '/tmp/e2e-runner' }): Promise<FakeRunner> {
     const ws = new WebSocket(`${API.replace('http', 'ws')}/api/runners/connect`, { headers: { Authorization: `Bearer ${token}` } } as unknown as string[]);
     const send = (m: RunnerToServer) => ws.send(JSON.stringify(m));
     let beat: ReturnType<typeof setInterval> | undefined;
@@ -108,9 +108,7 @@ export async function connectRunner(token: string, capabilities: IRunnerCapabili
             version: '0.2.0',
             protocol: RUNNER_PROTOCOL_VERSION,
             instance: randomBytes(4).toString('hex'),
-            os: 'linux',
-            hostname: 'e2e-box',
-            workspace_path: '/tmp/e2e-runner',
+            ...machine,
             capabilities,
             live_jobs: [],
             live_sessions: [],

@@ -316,6 +316,24 @@ describe('Tasks page', () => {
         expect(document.body).toBeTruthy();
     });
 
+    it("leaves other people's Tasks out of \"Assigned to me\" for an admin who sees them", async () => {
+        server.use(
+            http.get(`${BASE}/tasks`, () =>
+                HttpResponse.json([
+                    makeTaskListItem({ id: 'ATL-1', title: 'Mine' }),
+                    makeTaskListItem({ id: 'ATL-2', title: 'Theirs', owner_user_id: 'someone-else' }),
+                ])
+            ),
+            ...baseHandlers()
+        );
+        renderWithProviders(<Tasks />, { initialEntries: ['/tasks'] });
+        await screen.findByText('Theirs');
+        expect(screen.getByRole('button', { name: 'Assigned to me 1' })).toBeInTheDocument();
+        fireEvent.click(screen.getByText('Assigned to me'));
+        await waitFor(() => expect(screen.queryByText('Theirs')).toBeNull());
+        expect(screen.getByText('Mine')).toBeInTheDocument();
+    });
+
     it('exercises filtered useMemo mine branch — filterKey="mine" removes AI-assigned tasks', async () => {
         server.use(...baseHandlers());
         renderWithProviders(<Tasks />, { initialEntries: ['/tasks'] });
