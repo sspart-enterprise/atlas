@@ -37,21 +37,21 @@ The sections below on dev stacks and the process model describe a **source check
 ## Package layout (pnpm monorepo)
 
 ```
-         â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
-         â”‚                       @atlas/shared                       â”‚
-         â”‚   types Â· constants Â· status-machine Â· Zod schemas         â”‚
-         â”‚   (depends only on `zod`; imported by api AND web)         â”‚
-         â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
-                      â–²                                â–²
-                      â”‚ imports                        â”‚ imports
-                      â”‚                                â”‚
-   â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”     â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
-   â”‚           @atlas/api            â”‚     â”‚         @atlas/web         â”‚
-   â”‚  Express Â· Kysely + pg Â·         â”‚ â”€â”€â–¶ â”‚  React Â· MUI Â· React Router â”‚
-   â”‚  SQL migrations    Â·             â”‚HTTP â”‚  TanStack Query Â· Vite      â”‚
-   â”‚  Croner Â· child_process Â· zod    â”‚ SSE â”‚  (no DB, no fs access)      â”‚
-   â”‚  + SSE                           â”‚     â”‚                             â”‚
-   â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜     â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+         ┌────────────────────────────────────────────────────────────┐
+         │                       @atlas/shared                       │
+         │   types · constants · status-machine · Zod schemas         │
+         │   (depends only on `zod`; imported by api AND web)         │
+         └────────────────────────────────────────────────────────────┘
+                      ▲                                ▲
+                      │ imports                        │ imports
+                      │                                │
+   ┌──────────────────┴───────────────┐     ┌──────────┴──────────────────┐
+   │           @atlas/api            │     │         @atlas/web         │
+   │  Express · Kysely + pg ·         │ ──▶ │  React · MUI · React Router │
+   │  SQL migrations    ·             │HTTP │  TanStack Query · Vite      │
+   │  Croner · child_process · zod    │ SSE │  (no DB, no fs access)      │
+   │  + SSE                           │     │                             │
+   └──────────────────────────────────┘     └─────────────────────────────┘
 ```
 
 **Hard rule:** `@atlas/web` never imports from `@atlas/api`. They communicate only through `packages/web/src/api/api.ts` over HTTP + SSE.
@@ -82,37 +82,37 @@ the ports / container swapped.
 ## Process model (development, `ATLAS_EXECUTION=local`)
 
 ```
-â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
-â”‚                      Owner's machine (single process tree)             â”‚
-â”‚                                                                        â”‚
-â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”         â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”   â”‚
-â”‚  â”‚   Vite dev server    â”‚         â”‚     Express API server         â”‚   â”‚
-â”‚  â”‚   (Port 4000 dev /   â”‚         â”‚     (Port 4001 dev /           â”‚   â”‚
-â”‚  â”‚    5000 prod)        â”‚         â”‚      5001 prod)                â”‚   â”‚
-â”‚  â”‚   serves @atlas/web â”‚ â—€â”€HTTPâ”€â–¶â”‚                                â”‚   â”‚
-â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜         â”‚  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”  â”‚   â”‚
-â”‚                                   â”‚  â”‚ Kysely â†’ pg.Pool         â”‚  â”‚   â”‚
-â”‚                                   â”‚  â”‚ Postgres 16 (docker;     â”‚  â”‚   â”‚
-â”‚                                   â”‚  â”‚  service `atlas-postgresâ”‚  â”‚   â”‚
-â”‚                                   â”‚  â”‚  on :5500, or            â”‚  â”‚   â”‚
-â”‚                                   â”‚  â”‚  atlas-postgres-prod on â”‚  â”‚   â”‚
-â”‚                                   â”‚  â”‚  :5510 in prod)          â”‚  â”‚   â”‚
-â”‚                                   â”‚  â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜  â”‚   â”‚
-â”‚                                   â”‚                                â”‚   â”‚
-â”‚                                   â”‚  spawn child_process per task: â”‚   â”‚
-â”‚                                   â”‚   â€¢ agent-runner   (claude/   â”‚   â”‚
-â”‚                                   â”‚     copilot CLI)               â”‚   â”‚
-â”‚                                   â”‚   â€¢ clone-runner    (git)      â”‚   â”‚
-â”‚                                   â”‚   â€¢ reclone-runner  (git)      â”‚   â”‚
-â”‚                                   â”‚   â€¢ delete-runner   (rm -rf)   â”‚   â”‚
-â”‚                                   â”‚                                â”‚   â”‚
-â”‚                                   â”‚  1-min setInterval poller for  â”‚   â”‚
-â”‚                                   â”‚   workflow reconcile + dispatchâ”‚   â”‚
-â”‚                                   â”‚                                â”‚   â”‚
-â”‚                                   â”‚  external notification delivery (HTTPS to   â”‚   â”‚
-â”‚                                   â”‚   api.external notification.org)            â”‚   â”‚
-â”‚                                   â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜   â”‚
-â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+┌────────────────────────────────────────────────────────────────────────┐
+│                      Owner's machine (single process tree)             │
+│                                                                        │
+│  ┌──────────────────────┐         ┌────────────────────────────────┐   │
+│  │   Vite dev server    │         │     Express API server         │   │
+│  │   (Port 4000 dev /   │         │     (Port 4001 dev /           │   │
+│  │    5000 prod)        │         │      5001 prod)                │   │
+│  │   serves @atlas/web │ ◀─HTTP─▶│                                │   │
+│  └──────────────────────┘         │  ┌──────────────────────────┐  │   │
+│                                   │  │ Kysely → pg.Pool         │  │   │
+│                                   │  │ Postgres 16 (docker;     │  │   │
+│                                   │  │  service `atlas-postgres│  │   │
+│                                   │  │  on :5500, or            │  │   │
+│                                   │  │  atlas-postgres-prod on │  │   │
+│                                   │  │  :5510 in prod)          │  │   │
+│                                   │  └──────────────────────────┘  │   │
+│                                   │                                │   │
+│                                   │  spawn child_process per task: │   │
+│                                   │   • agent-runner   (claude/   │   │
+│                                   │     copilot CLI)               │   │
+│                                   │   • clone-runner    (git)      │   │
+│                                   │   • reclone-runner  (git)      │   │
+│                                   │   • delete-runner   (rm -rf)   │   │
+│                                   │                                │   │
+│                                   │  1-min setInterval poller for  │   │
+│                                   │   workflow reconcile + dispatch│   │
+│                                   │                                │   │
+│                                   │  external notification delivery (HTTPS to   │   │
+│                                   │   api.external notification.org)            │   │
+│                                   └────────────────────────────────┘   │
+└────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -121,11 +121,11 @@ the ports / container swapped.
 
 Every spawn point in the process model is a cross-platform binary:
 
-- `docker` / `docker compose` â€” invoked by `src/scripts/db-up.ts` and `db-down.ts` (pure Node, no PowerShell).
-- `git` â€” invoked directly by `clone-runner.ts`, `reclone-runner.ts`, `git-status.ts`, `git-verify.ts`. `clone-runner` and `reclone-runner` set `GIT_TERMINAL_PROMPT=0` + the GCM-suppressing env vars so credential helpers never pop UI.
+- `docker` / `docker compose` — invoked by `src/scripts/db-up.ts` and `db-down.ts` (pure Node, no PowerShell).
+- `git` — invoked directly by `clone-runner.ts`, `reclone-runner.ts`, `git-status.ts`, `git-verify.ts`. `clone-runner` and `reclone-runner` set `GIT_TERMINAL_PROMPT=0` + the GCM-suppressing env vars so credential helpers never pop UI.
 - `rm -rf` is implemented via `fs.rm({ recursive, force })` in `delete-runner.ts`.
-- `explorer.exe` / `open` / `xdg-open` â€” branched per `process.platform` in the `POST /api/projects/:id/repos/:repoId/reveal` handler (ADR 0018: a project has no folder; its repos do).
-- `claude` / `copilot` / `codex` (the agent CLIs) and `gh` â€” Atlas assumes the user has the right one on `PATH`; the `cli` column on each agent picks which.
+- `explorer.exe` / `open` / `xdg-open` — branched per `process.platform` in the `POST /api/projects/:id/repos/:repoId/reveal` handler (ADR 0018: a project has no folder; its repos do).
+- `claude` / `copilot` / `codex` (the agent CLIs) and `gh` — Atlas assumes the user has the right one on `PATH`; the `cli` column on each agent picks which.
 - Six `cli` values, five dialects: `claude`, `copilot`, `codex`, `gemini` and `opencode` are each their own binary and dialect (`CLI_DIALECT`; OpenCode gets its Atlas MCP entry from `OPENCODE_CONFIG_CONTENT`, the dialect's `mcpEnv`, ADR 0048); `cli = 'ollama'` is **not** a separate binary. Ollama serves an Anthropic-compatible API, so Atlas spawns the same `claude` binary and repoints it with `ANTHROPIC_BASE_URL` / `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` from `services/ollama-env.ts` (base URL configurable via `ATLAS_OLLAMA_BASE_URL`, default `http://localhost:11434`). Consequences worth knowing: Ollama runs share Claude's argv, stream-json parsing, `--session-id`/`--resume`, and `~/.claude/projects` transcripts; they record `total_cost_usd = 0`; and the env overlay must always be spread **after** `gitInvokeEnv` so a host `ANTHROPIC_API_KEY` can't divert a free local run to Anthropic. Branch on `CLI_DIALECT` from `@atlas/shared`, never on the raw `cli` value.
 - Agent runs on an item (`issueId != null`; `agent-runner.spawnCli`, claude + ollama dialects) are isolated from the Owner's personal Claude Code config. They add `--setting-sources project,local --strict-mcp-config --mcp-config <Atlas MCP only>` (the Claude entry of `CLI_DIALECTS` in `packages/shared/src/cli/dialects.ts`, which both the in-process executor and the runner build argv from), so no `~/.claude` hooks, plugins, user CLAUDE.md or `~/.claude.json` MCP servers load, while worktree `.claude/commands/atlas-*` still resolve. The prompt stays on stdin because `--mcp-config` is variadic and would swallow a positional prompt. Runs with no item (project-level workflow steps, ad-hoc runs) are exempt because scouts depend on Owner-scoped MCP servers (Playwright plugin, claude.ai Atlassian). Copilot runs are isolated by `--deny-tool` per non-Atlas server (the Copilot entry of `CLI_DIALECTS`; the executor reads the user's server list, `userMcpServers`) and reach Atlas MCP with the run token via `--additional-mcp-config`. Codex runs (`codex exec --json --ephemeral`, the Codex entry of `CLI_DIALECTS`) are isolated by `--ignore-user-config` (skips `~/.codex/config.toml`; no-item runs keep it), run with `--sandbox danger-full-access` and `-c approval_policy=never` (parity with Claude's unrestricted Bash; `exec` has no `-a`), `-c web_search=disabled`, and reach Atlas MCP through `-c mcp_servers.atlas.url=…` plus `-c mcp_servers.atlas.bearer_token_env_var=ATLAS_RUN_TOKEN`, so the token is in the child env, never argv. Codex has no non-interactive slash command: stdin is a short prompt pointing at the staged `.claude/commands/atlas-<slug>.md`. Codex terminal transcripts are found by session folder (of the 200 newest `rollout-*.jsonl` by name, the newest of the last 50 by mtime under `$CODEX_HOME|~/.codex/sessions` whose `session_meta.cwd` matches, skipping rollouts last written before the terminal started when the runner still knows that time), since the session id is not Codex's; `atlas-runner configure` registers nothing in `~/.codex`. Gemini runs (`gemini -p <pointer prompt> --approval-mode yolo --output-format stream-json --skip-trust`, the Gemini entry of `CLI_DIALECTS`, ADR 0047) are isolated by `--allowed-mcp-server-names atlas --extensions none` (no-item runs keep the user's servers) and reach Atlas MCP through the user's own Gemini settings. Before each Gemini run and terminal the executor upserts `mcpServers.atlas = {url: "${ATLAS_MCP_URL}", type: "http", headers: {Authorization: "Bearer ${ATLAS_RUN_TOKEN}"}}` into `$GEMINI_CLI_HOME|~/.gemini/settings.json` (`ensureGeminiAtlasServer`, runner `gemini-home.ts` and its API twin). It keeps other keys and writes temp + rename, 0600 if new. A file with comments is refused, never rewritten. Gemini expands both literals from the child env at settings load; every executor exports `ATLAS_MCP_URL` (runner: its proxy's `/mcp`; local: the API's MCP host) beside `ATLAS_RUN_TOKEN`. `GEMINI_CLI_SYSTEM_SETTINGS_PATH` is never touched: Gemini skips a system file that is not root-owned, and the machine's policy must apply. Gemini's `result` event says `status`, not `subtype`; both run-end detectors (runner `resultLine`, API `detectCliResultLine`) read it. Gemini terminals start with `--session-id` and resume with `--resume <id>` (a session with no message starts fresh with the same id, `geminiSessionResumable`); their transcripts are not read (ADR 0047). Every agent run's child env also carries `ATLAS_API_URL=http://127.0.0.1:<API_PORT>` for `.atlas/scripts` validators. Terminal sessions (`cli-session-host.ts`) and dry runs are unchanged.
 - **Dialect adapters.** Two modules own everything that differs per CLI dialect. `CLI_DIALECTS` (`packages/shared/src/cli/dialects.ts`, pure) builds the argv and the stdin for agent runs and terminals; env and the MCP config file stay with each executor, and the in-process executor and the runner both use it. `API_DIALECTS` (`packages/api/src/services/cli-dialects.ts`) holds cost, trace, final text, transcript reading and the transcript search extract. The runner keeps two small disk-lookup tables beside the code that uses them: `TRANSCRIPT_FILES` (`terminal.ts`) and `MCP_CONFIG_FILE` (`configure.ts`); the web has `RUN_EVENT_SOURCE` (`RunEventViewer.tsx`). All are `Record<CliDialect, …>`, so a new dialect fails to compile until each is filled. The capability probe (`probe.ts::probeCapabilities`) is not a table: it names each CLI by hand, so a new dialect adds a line there and a field to `IRunnerCapabilities` (with a `RUNNER_PROTOCOL_VERSION` bump). `cli === 'ollama'` (env overlay, no `--effort`, cost 0) is a CLI-level rule, not a dialect.
@@ -189,34 +189,34 @@ After the principal, a global `preHandler` (`registerAuthz`, `services/authz.ts`
 
 ```
 User clicks button in web
-        â”‚
-        â–¼
+        │
+        ▼
 useMutation in hook (e.g. useTransitionTask)
-        â”‚
-        â–¼
-api.tasks.transition(id, status)         â† packages/web/src/api/api.ts
-        â”‚
-        â–¼  fetch(PATCH /api/tasks/:id/status)
-        â”‚
-        â–¼
-Express route handler                       â† packages/api/src/routes/tasks.ts
-        â”‚
-        â–¼
+        │
+        ▼
+api.tasks.transition(id, status)         ← packages/web/src/api/api.ts
+        │
+        ▼  fetch(PATCH /api/tasks/:id/status)
+        │
+        ▼
+Express route handler                       ← packages/api/src/routes/tasks.ts
+        │
+        ▼
 Zod schema parse (from @atlas/shared)
-        â”‚
-        â–¼
-Service layer                               â† packages/api/src/services/tasks.ts
-        â”‚       isValidTransition(...)      â† @atlas/shared/status-machine
-        â–¼
+        │
+        ▼
+Service layer                               ← packages/api/src/services/tasks.ts
+        │       isValidTransition(...)      ← @atlas/shared/status-machine
+        ▼
 Kysely query (pg)
-        â”‚
-        â–¼
+        │
+        ▼
 Response (snake_case JSON, matches @atlas/shared types)
-        â”‚
-        â–¼
+        │
+        ▼
 React Query invalidates relevant keys (['tasks'], ['issues'], ...)
-        â”‚
-        â–¼
+        │
+        ▼
 UI refetches and re-renders
 ```
 
@@ -363,24 +363,24 @@ On `delivery.json` this turns 23 nodes spread over 3 columns with 6px of clearan
 
 ```
 Web client                              API server (single process)
-    â”‚                                       â”‚
-    â”‚ GET /api/events  (long-lived)         â”‚
-    â”‚â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â–¶â”‚
-    â”‚                                       â”‚   client added to in-memory
-    â”‚                                       â”‚   Set<(SSEEvent) => void>
-    â”‚                                       â”‚   (routes/events.ts)
-    â”‚                                       â”‚
-    â”‚                                       â”‚   30s heartbeat â”€â”€â”€â”€â”
-    â”‚ data: { "type":"heartbeat" }          â”‚                     â”‚
-    â”‚â—€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”‚ â—€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
-    â”‚                                       â”‚
-    â”‚                                       â”‚   spawn agent-runner
-    â”‚                                       â”‚     â”œâ”€â”€ stdout/stderr â†’ SSE
-    â”‚                                       â”‚     â”‚   "agent_output"
-    â”‚                                       â”‚     â””â”€â”€ on exit â†’ SSE
-    â”‚                                       â”‚         "run_completed"
-    â”‚ data: { "type":"agent_output", ... } â”‚
-    â”‚â—€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”‚
+    │                                       │
+    │ GET /api/events  (long-lived)         │
+    │──────────────────────────────────────▶│
+    │                                       │   client added to in-memory
+    │                                       │   Set<(SSEEvent) => void>
+    │                                       │   (routes/events.ts)
+    │                                       │
+    │                                       │   30s heartbeat ────┐
+    │ data: { "type":"heartbeat" }          │                     │
+    │◀──────────────────────────────────────│ ◀───────────────────┘
+    │                                       │
+    │                                       │   spawn agent-runner
+    │                                       │     ├── stdout/stderr → SSE
+    │                                       │     │   "agent_output"
+    │                                       │     └── on exit → SSE
+    │                                       │         "run_completed"
+    │ data: { "type":"agent_output", ... } │
+    │◀──────────────────────────────────────│
 ```
 
 **Events emitted today** (full catalogue lives in `api-surface.md`):
@@ -391,7 +391,7 @@ Web client                              API server (single process)
 - Clone: `clone_status`, `clone_output`, `clone_completed`, `clone_error`
 - Reclone: `reclone_status`, `reclone_output`, `reclone_completed`, `reclone_error`
 - Delete: `delete_status`, `delete_output`, `delete_error`
-- **Theme 08 â€” Memory regeneration**: `memory_regenerated`
+- **Theme 08 — Memory regeneration**: `memory_regenerated`
 - Commit discipline: `commit_verification`
 - **Wave 11 — Test setup on my runner** (`services/setup-test.ts`): `dry_run_started` → `dry_run_output` per line → `dry_run_done`, scope `{ userId }` (the caller only), `dryRunId` = the test id, plus `projectId`/`repoId`. The runner streams each line as a `repo.op setupTest` job event (env-file values already masked there); the replica that called `callRunner` re-masks it with the script's substituted values and broadcasts it, so the stream reaches the caller on any replica. `dry_run_done` (`exitCode`, `status` `completed`/`error`, `output` = the last 64 KB of the masked lines) is built from those lines: the runner's result carries no output, and nothing but the `runner_jobs` row is stored.
 
@@ -443,8 +443,8 @@ The agent does NOT run typecheck/test/build — the PR review IS the validation.
 
 There is **no periodic polling** in the web today. Liveness comes from three channels:
 
-1. **SSE invalidation** while the tab is foreground â€” service-layer mutations call `broadcastSSE()` after every DB write, the web's `useSSE` handler maps each event to a TanStack Query `invalidateQueries(...)` call, the affected hook refetches.
-2. **`refetchOnWindowFocus`** + **`refetchOnReconnect`** â€” TanStack Query defaults catch any drift after a tab has been backgrounded long enough that SSE may have raced an auto-reconnect.
+1. **SSE invalidation** while the tab is foreground — service-layer mutations call `broadcastSSE()` after every DB write, the web's `useSSE` handler maps each event to a TanStack Query `invalidateQueries(...)` call, the affected hook refetches.
+2. **`refetchOnWindowFocus`** + **`refetchOnReconnect`** — TanStack Query defaults catch any drift after a tab has been backgrounded long enough that SSE may have raced an auto-reconnect.
 3. **Bounded staleness via `staleTime: 30 s` + `gcTime: 5 min`** (`packages/web/src/App.tsx` QueryClient defaults). A navigation within 30 s paints from cache and skips the network entirely; SSE still drops cached entries the moment data actually changes server-side, so the 30 s window only ever holds data that was correct the last time the server said so. This replaced the previous "every read is treated as stale" model, which was re-firing the same query on every page mount and pushing cold reload past 1.5 s.
 
 A few hooks override the global defaults with `staleTime: Infinity` + `refetchOnMount: false` because their data only changes through local mutations (which write through `setQueryData` / `invalidateQueries` immediately) or SSE: `useSettings`, `useSidenavCounts`, `useAgents`, `useProjects`. `useAiEnabled` is a passthrough that calls `useSettings` so it never double-fetches the same `['settings']` key.
@@ -479,8 +479,8 @@ All long-running work runs in spawned subprocesses, never inline in the request 
 
 | Runner | Spawns | Inputs | Outputs |
 |---|---|---|---|
-| `agent-runner.ts` | `claude`, `copilot` or `codex` CLI (`cli = ollama` spawns `claude` with the Ollama env overlay) | prompt built from agent `prompt_md` + issue context; `.atlas/*` staged in the workflow worktree or a temp dir | stdout â†’ `agent_output` SSE; on exit, cost + outcome persisted and the step reported to `workflow-engine.onStepFinished` |
-| `clone-runner.ts` | `git clone` | repo URL, credential (decrypted in-memory), target path | output â†’ `clone_output` SSE; on success, project `clone_status` â†’ cloned |
+| `agent-runner.ts` | `claude`, `copilot` or `codex` CLI (`cli = ollama` spawns `claude` with the Ollama env overlay) | prompt built from agent `prompt_md` + issue context; `.atlas/*` staged in the workflow worktree or a temp dir | stdout → `agent_output` SSE; on exit, cost + outcome persisted and the step reported to `workflow-engine.onStepFinished` |
+| `clone-runner.ts` | `git clone` | repo URL, credential (decrypted in-memory), target path | output → `clone_output` SSE; on success, project `clone_status` → cloned |
 | `reclone-runner.ts` | `git stash` + `fetch --prune` + `pull --ff-only` | repo_id | sequence of SSE events |
 | `delete-runner.ts` | `rm -rf` (workspace folder) | project_id | SSE events |
 
@@ -500,33 +500,33 @@ Terminal sessions are the one subprocess surface that does NOT stream over SSE. 
 
 Inside the AppShell, the scrollable content `Box` (`packages/web/src/App.tsx`) renders two siblings working together:
 
-1. `<Suspense key={location.pathname} fallback={<BrandedFallback />}><Outlet /></Suspense>` â€” the React Router outlet, with the Suspense boundary **keyed by `pathname`**. Keying forces a fresh Suspense boundary on every path change, so React shows the fallback for the full duration of the lazy-chunk load instead of keeping the previous page visible (React 18's default "stay on the old state on update suspension" behavior).
-2. `<NavigationCurtain />` (`packages/web/src/components/shell/NavigationCurtain.tsx`) â€” a URL-driven overlay that paints `<BrandedFallback />` for 350 ms on every **`pathname`** change. Query-param changes (`?tab=`, `?status=`, etc.) deliberately do not trigger it.
+1. `<Suspense key={location.pathname} fallback={<BrandedFallback />}><Outlet /></Suspense>` — the React Router outlet, with the Suspense boundary **keyed by `pathname`**. Keying forces a fresh Suspense boundary on every path change, so React shows the fallback for the full duration of the lazy-chunk load instead of keeping the previous page visible (React 18's default "stay on the old state on update suspension" behavior).
+2. `<NavigationCurtain />` (`packages/web/src/components/shell/NavigationCurtain.tsx`) — a URL-driven overlay that paints `<BrandedFallback />` for 350 ms on every **`pathname`** change. Query-param changes (`?tab=`, `?status=`, etc.) deliberately do not trigger it.
 
 Both are keyed by `pathname` only, with deliberate division of labour:
 
-- **Path change** (sidenav â†’ Agents, row click â†’ detail page, programmatic `navigate()`): keyed Suspense remounts the boundary and paints `BrandedFallback` for the full chunk-load duration; the curtain overlays a 350 ms flash on top for snappy click feedback. Both fire.
+- **Path change** (sidenav → Agents, row click → detail page, programmatic `navigate()`): keyed Suspense remounts the boundary and paints `BrandedFallback` for the full chunk-load duration; the curtain overlays a 350 ms flash on top for snappy click feedback. Both fire.
 - **Same-path tab / filter change** (`?tab=`, `?status=`, search filters): neither mechanism fires. The page stays mounted, scroll position and form state are preserved, and tab content swaps via local `useState` (see in-page tab strategy below) rather than going through React Router on the click path.
 
 Together they guarantee a visible loader the moment the user navigates to a new page, while keeping tab switches and filter changes feeling instant and stateful.
 
-The curtain is an overlay (`position: absolute`, not a route remount). The keyed Suspense, by contrast, *does* unmount the previous page on path change â€” that's correct, because the previous page is no longer relevant.
+The curtain is an overlay (`position: absolute`, not a route remount). The keyed Suspense, by contrast, *does* unmount the previous page on path change — that's correct, because the previous page is no longer relevant.
 
-Modal-gated `<Suspense fallback={null}>` boundaries inside pages (e.g. `ProjectDetail` delete / env-secrets modals, `Issues` new-issue modal, `Credentials` edit modal) are intentionally untouched â€” they open via component-local `useState`, not navigation, and a full-screen logo behind a dialog backdrop would be wrong.
+Modal-gated `<Suspense fallback={null}>` boundaries inside pages (e.g. `ProjectDetail` delete / env-secrets modals, `Issues` new-issue modal, `Credentials` edit modal) are intentionally untouched — they open via component-local `useState`, not navigation, and a full-screen logo behind a dialog backdrop would be wrong.
 
 ---
 
 ## In-page tab strategy: lifted data + Container + Content split
 
-Pages with tab strips (`ProjectDetail`, `AgentDetail`, `Notifications`) split every tab into a lightweight **Container** and a heavy **Content** component, gated by `useDeferredMount`. **The parent page owns all data fetching for every tab** â€” Containers and Content components never call `useQuery` themselves; they receive data as props.
+Pages with tab strips (`ProjectDetail`, `AgentDetail`, `Notifications`) split every tab into a lightweight **Container** and a heavy **Content** component, gated by `useDeferredMount`. **The parent page owns all data fetching for every tab** — Containers and Content components never call `useQuery` themselves; they receive data as props.
 
 ### How a tab click flows
 
-1. Tab state is driven by `useTabParam` (`packages/web/src/hooks/useTabParam.ts`), a thin `useState` wrapper. The initial value is read once from `window.location.search` (deep links to `?tab=â€¦` still work). Clicking a tab is a single `useState` update â€” no `useSearchParams`, no `useLocation`, no router subscription anywhere on the click path. (`AppShell`, `Sidenav`, `Topbar` all consume router state; routing the click through the URL was re-rendering the whole shell.)
-2. The parent unmounts the previous tab's Container and mounts the next tab's Container. **No new `fetch` request fires** â€” the data is already in the parent's TanStack Query observers.
+1. Tab state is driven by `useTabParam` (`packages/web/src/hooks/useTabParam.ts`), a thin `useState` wrapper. The initial value is read once from `window.location.search` (deep links to `?tab=…` still work). Clicking a tab is a single `useState` update — no `useSearchParams`, no `useLocation`, no router subscription anywhere on the click path. (`AppShell`, `Sidenav`, `Topbar` all consume router state; routing the click through the URL was re-rendering the whole shell.)
+2. The parent unmounts the previous tab's Container and mounts the next tab's Container. **No new `fetch` request fires** — the data is already in the parent's TanStack Query observers.
 3. The Container synchronously returns a per-tab `<TabNameSkeleton />`. React commits, the browser paints the skeleton.
 4. After `useDeferredMount` fires (`setTimeout(0)` from a `useEffect`), the Container re-renders. For tabs the parent had to fetch (`OverviewTab`, `TasksTab`, `MemoryTab`, both Notifications tabs), the Container also waits for `data !== undefined` from props. The first time the page is mounted the wait is for the parent's initial fetches; subsequent tab swaps see data immediately.
-5. The Container renders `<TabNameContent data={â€¦} {...rest} />` â€” pure render, no fetch, no chunk download.
+5. The Container renders `<TabNameContent data={…} {...rest} />` — pure render, no fetch, no chunk download.
 
 ### Data fetched in each parent
 
@@ -540,11 +540,11 @@ Pages with tab strips (`ProjectDetail`, `AgentDetail`, `Notifications`) split ev
 
 ### Why this layout
 
-- React 18 does not yield between a synchronous state update and the commit. Without `useDeferredMount`, the heavy Content render happens on the click frame and blocks paint. With it, the skeleton paints first; the heavy mount happens on a later macrotask, off the clickâ†’paint loop.
+- React 18 does not yield between a synchronous state update and the commit. Without `useDeferredMount`, the heavy Content render happens on the click frame and blocks paint. With it, the skeleton paints first; the heavy mount happens on a later macrotask, off the click→paint loop.
 - Lifting fetches removes per-tab fetch latency and per-tab chunk-download latency (the prior `lazyNamed` split has been dropped on `GuardrailsTabContent`, `MemoryTabContent`, `PromptTabContent`; they are now eager-imported). After the first paint, tab swap is purely a render exercise.
 - The parent chrome (`ProjectHeader`, `ProjectRightRail`, `AgentHero`, `AgentSidebar`) is wrapped in `React.memo` and receives `useCallback`-stabilised handler props from the parent. A tab click no longer re-walks 800+ LOC of header/sidebar JSX.
 - Conditional rendering of the active tab body (`{currentTab === 'tasks' && <TasksTab … />}`) is intentional: a previous "mount-all + CSS hide" attempt made hidden tabs re-render on every parent update, which turned heavy panels into perceptible lag.
-- `AgentDetail.setTab` is **not** wrapped in `useTransition` â€” wrapping would tell React to keep the old tab body visible until the new one is ready, which produces a different "click does nothing for a second" feel.
+- `AgentDetail.setTab` is **not** wrapped in `useTransition` — wrapping would tell React to keep the old tab body visible until the new one is ready, which produces a different "click does nothing for a second" feel.
 
 ### Trade-offs accepted
 
@@ -552,7 +552,7 @@ Pages with tab strips (`ProjectDetail`, `AgentDetail`, `Notifications`) split ev
 - Browser back does not restore tab state.
 - Initial page load is heavier: every lifted query fires in parallel on parent mount instead of one-per-tab on click.
 - Initial bundle for `AgentDetail` and `ProjectDetail` is larger now that the four previously-lazy Content components ship eagerly.
-- In-page links that previously navigated to `?tab=â€¦` (e.g. the "Guard-rails active" badge in `ProjectHeader`) now call the same `setTab` callback the tab strip uses; they are buttons, not `RouterLink`s.
+- In-page links that previously navigated to `?tab=…` (e.g. the "Guard-rails active" badge in `ProjectHeader`) now call the same `setTab` callback the tab strip uses; they are buttons, not `RouterLink`s.
 
 ### File layout
 
@@ -585,14 +585,14 @@ Captured 2026-05-27 at commit `dd90e93` (B02 verification pass) against the
 | `Agents` | 17.62 | 6.10 |
 | `Projects` | 17.37 | 6.05 |
 
-Initial cached core (mui + index + router + query) â‰ˆ **254 KiB gzip** (was 243
-KiB at 2026-05-23 `8dfcd40` â€” `+4.5%` from MUI minor uptake + app-shell growth
+Initial cached core (mui + index + router + query) ≈ **254 KiB gzip** (was 243
+KiB at 2026-05-23 `8dfcd40` — `+4.5%` from MUI minor uptake + app-shell growth
 across A04 / A05 / Theme 09b shipments). All chunks remain well under any
 single-chunk budget (largest is `mui` at 122.89 KiB gzip). Refresh this table
 when `manualChunks` strategy changes. Treat a >10% growth on any cached-core
-chunk as a regression worth tracing â€” those bytes hit every cold load. Lazy
+chunk as a regression worth tracing — those bytes hit every cold load. Lazy
 pages may move more freely; the only notable lazy-page mover this pass was
-`AgentDetail` (17.19 â†’ 21.18 KiB gzip, `+23%`) which absorbed the A04
+`AgentDetail` (17.19 → 21.18 KiB gzip, `+23%`) which absorbed the A04
 reset-rounds banner and A05 Freedom-run pill on the Runs tab.
 
 ---
@@ -609,6 +609,6 @@ reset-rounds banner and A05 Freedom-run pill on the Runs tab.
 ## Key non-obvious invariants
 
 - The status machine is the **only** authority on valid transitions. UI hides invalid actions; API rejects invalid PATCHes. Both call `isValidTransition()` / `getValidNextStatuses()` from `@atlas/shared`.
-- Workflows escalate **only** to the Owner (park â†’ `waiting_for_info`); agents never route items. The engine is the only writer of an item's status + assignee while its workflow run is `running` (`workflow-lock.ts` 409s the PATCH routes, UI and MCP alike).
-- `ATLAS_AI_ENABLED=false` (`.env.example` ships `true`) puts `agent-runner.ts` into a simulated mode that emits canned output ending in an `atlas-outcome: done` block, so workflows still advance â€” used for development without burning CLI credits.
+- Workflows escalate **only** to the Owner (park → `waiting_for_info`); agents never route items. The engine is the only writer of an item's status + assignee while its workflow run is `running` (`workflow-lock.ts` 409s the PATCH routes, UI and MCP alike).
+- `ATLAS_AI_ENABLED=false` (`.env.example` ships `true`) puts `agent-runner.ts` into a simulated mode that emits canned output ending in an `atlas-outcome: done` block, so workflows still advance — used for development without burning CLI credits.
 - Clones run with credentials injected via `http.extraheader` (Basic auth), NOT via URL-embedded credentials, because Windows Git Credential Manager will leak URL-embedded tokens.
