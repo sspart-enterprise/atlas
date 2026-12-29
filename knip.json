@@ -21,8 +21,7 @@
         },
         "packages/web": {
             "ignore": [
-                "public/sw.js",
-                "scripts/seed-visual-baselines.mjs"
+                "public/sw.js"
             ]
         }
     },

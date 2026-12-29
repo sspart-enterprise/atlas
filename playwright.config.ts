@@ -20,15 +20,6 @@ export default defineConfig({
     timeout: 60_000,
     expect: {
         timeout: 10_000,
-        // W9 — snapshot fuzz tolerance for `toHaveScreenshot`. MUI
-        // anti-aliases slightly differently across runners; 0.2% diff
-        // absorbs that noise without hiding real visual regressions.
-        // Baselines are Linux-only — see e2e/visual/README.md.
-        toHaveScreenshot: {
-            maxDiffPixelRatio: 0.002,
-            threshold: 0.2,
-            animations: 'disabled',
-        },
     },
     fullyParallel: false,
     workers: 1,
