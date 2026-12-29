@@ -132,7 +132,10 @@ describe('repo.op setupTest (W11 Task 6)', () => {
     };
 
     it('runs the script in a throwaway checkout, streams masked lines, and returns no output', async () => {
-        const { r, lines } = await run('test -f README.md && echo "hello from $(basename $PWD)"; echo "pw=s3cr3t-value"', 'st/1', ['s3cr3t-value']);
+        const script = process.platform === 'win32'
+            ? 'if (Test-Path README.md) { "hello from $(Split-Path -Leaf $PWD)" }; "pw=s3cr3t-value"; exit 0'
+            : 'test -f README.md && echo "hello from $(basename $PWD)"; echo "pw=s3cr3t-value"';
+        const { r, lines } = await run(script, 'st/1', ['s3cr3t-value']);
         expect(r).toEqual({ kind: 'setup', ok: true, output: '', exit_code: 0, timed_out: false });
         expect(lines).toContain('hello from setup-st_1');
         expect(lines).toContain('pw=***');

@@ -69,10 +69,12 @@ export function redact(text: string, values: readonly string[]): string {
 function commandEnv(extra: Record<string, string>, outputPath: string): NodeJS.ProcessEnv {
     // The run's variables sit below the allowlist: a variable named PATH or HOME changes nothing.
     const env: NodeJS.ProcessEnv = { ...extra };
+    // Windows' own folders: without LOCALAPPDATA PowerShell cannot keep its module cache and rescans every module
+    // for each command (20 s a check), and npm, .NET and MSBuild look for the others.
     // The env file goes on top of the allowlist: the user put it there on purpose, and its values are masked (ADR 0049).
     for (const [key, value] of Object.entries(process.env)) {
         if (value === undefined) continue;
-        if (/^(PATH|Path|HOME|USERPROFILE|SHELL|LANG|LC_ALL|TMPDIR|TEMP|TMP|TERM|USER|LOGNAME|SystemRoot|ComSpec|PATHEXT)$/.test(key)) env[key] = value;
+        if (/^(PATH|HOME|USERPROFILE|SHELL|LANG|LC_ALL|TMPDIR|TEMP|TMP|TERM|USER|LOGNAME|SystemRoot|SystemDrive|ComSpec|PATHEXT|WINDIR|APPDATA|LOCALAPPDATA|ProgramData|ProgramFiles|ProgramFiles\(x86\)|PSModulePath)$/i.test(key)) env[key] = value;
         else if (/^(NODE_|npm_config_prefix$|VOLTA_|NVM_|ASDF_|PNPM_HOME$|COREPACK_)/.test(key)) env[key] = value;
     }
     return withJobEnv(env, { CI: '1', ATLAS_OUTPUT: outputPath });

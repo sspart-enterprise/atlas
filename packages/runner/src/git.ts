@@ -198,7 +198,8 @@ export async function assertGlabHost(host: string): Promise<void> {
 /** `host[:port]` of an http(s) URL; anything else (a path, `git@host:`) as written, which no host equals. */
 function urlHost(url: string): string {
     try {
-        return new URL(url).host;
+        // `C:\repo` parses as a URL with no host.
+        return new URL(url).host || url;
     } catch {
         return url;
     }
