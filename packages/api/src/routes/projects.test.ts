@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import type * as ChildProcess from 'node:child_process';
 import { describe, expect, it, beforeEach, afterAll, vi } from 'vitest';
 import type * as WorkflowEngineModule from '../services/workflow-engine.js';

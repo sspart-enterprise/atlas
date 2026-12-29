@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IChatApproval } from '@atlas/shared';
 import { TEST_USER_ID, createTestUser, ensureTestSession } from '../../../tests/_auth.js';

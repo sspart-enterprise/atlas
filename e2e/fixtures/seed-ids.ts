@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Ids of the history rows `run-seed.ts` writes, for specs to open directly.
 // A separate file because importing run-seed.ts would run the seed.
 

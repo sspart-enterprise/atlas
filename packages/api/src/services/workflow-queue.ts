@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { itemWorkCols, scopeProjects, scopeProjectsOrNull, workflowRunWorkCols, workWhere, type IWorkScope } from './authz.js';
 // What each workflow is working on and has lined up (ADR 0015). Read-only;
 // dispatch itself lives in `workflow-engine.ts` (`tickWorkflowDispatch`).

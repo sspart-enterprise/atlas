@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Agent bundle pack/unpack. The zip format round-trips losslessly with the
 // on-disk catalog folder layout (manifest.json + prompt.md + memory.md +
 // checklists.json), so the same parsing code serves

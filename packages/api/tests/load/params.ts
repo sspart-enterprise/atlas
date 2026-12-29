@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // The load harness's knobs, read only by the harness (never by the server).
 // Every value comes from a LOAD_* variable; `LOAD_SOAK=1` switches the
 // defaults to the 2-hour soak. Refuses, before anything connects, a database

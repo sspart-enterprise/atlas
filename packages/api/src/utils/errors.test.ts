@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // W4 — ApiError wire envelope. Covers the `details === undefined` branch in
 // asErrorBody so the JSON body omits the field rather than emitting `undefined`.
 

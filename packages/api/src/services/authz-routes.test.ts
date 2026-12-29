@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // The route table's resolvers and checks, called directly with stand-in
 // requests: the edges a real route cannot reach (a missing param, a target
 // that vanished) and the subject variants (run tokens, org admins, owners).

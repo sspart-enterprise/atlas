@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Single source of truth for env vars: the monorepo root `.env`, or
 // `.env.prod` when `ATLAS_ENV=prod`.
 //

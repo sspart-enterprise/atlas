@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Sample rows for the guide stack that no API call can make without a real
 // outside account: a finished assistant chat, tracker sources that have
 // synced, teammates' notifications and last sign-ins. populate-guide.ts runs

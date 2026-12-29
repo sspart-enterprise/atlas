@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { scopeProjectsOrNull, workflowRunWorkCols, workWhere, type IWorkScope } from './authz.js';
 // Workflow CRUD, starter templates and run read-models (ADR 0014). Execution
 // lives in `workflow-engine.ts`.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { db } from './kysely-client.js';
 import { loadCatalog, type CatalogEntry } from '../marketplace/catalog-loader.js';
 import { sourcesFor, type RegulationSource } from '../agents/sources/regulations-matrix.js';

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // 2026-08-04 — Terminal finalize diff. Turns parsed hunks into flat row
 // arrays, one array element per rendered row, so a single virtualizer can
 // drive either view mode.

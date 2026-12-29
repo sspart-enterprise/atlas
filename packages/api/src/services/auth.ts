@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { executionMode } from './runner-exec.js';
 import type { z } from 'zod';
 import type { IAuthConfig, IOrgSettings, UpdateSsoSchema } from '@atlas/shared';

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { expect, type APIRequestContext } from '@playwright/test';
 
 // Direct calls to the e2e API (global-setup.ts) for seeding what a spec needs.

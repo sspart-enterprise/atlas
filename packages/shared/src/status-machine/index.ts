@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import type { IssueStatus, IssueType, SubTaskStatus } from '../types/index.js';
 
 // Unified 6-status machine for both issue types (task / sub_task). The state

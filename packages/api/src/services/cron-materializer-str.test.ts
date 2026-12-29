@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Covers the `e instanceof Error ? e.message : String(e)` false branch
 // at line 39 of cron-materializer.ts inside the 'custom' case.
 // croner always throws Error instances in production, so we mock it here.

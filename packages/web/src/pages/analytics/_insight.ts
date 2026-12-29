@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import type { IAnalyticsDelivery, IAnalyticsWorkflows } from '@atlas/shared';
 import type { AnalyticsResponse } from '../../api/types.js';
 import { formatCostUsd } from '../../utils/formatCost.js';

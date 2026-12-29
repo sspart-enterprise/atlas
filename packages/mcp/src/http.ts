@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // The MCP as its own HTTP process, for a stack that restarts it apart from the
 // API. Pair it with ATLAS_HOST_MCP=false on that API, and give both the same
 // ATLAS_MCP_PORT: the API hands that address to agent runs.

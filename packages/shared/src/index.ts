@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // @atlas/shared — single source of truth for types, constants, status machine, and schemas
 // ⚠️  PROTECTED: Do not modify without explicit owner instruction. See AGENTS.md.
 

@@ -1,11 +1,15 @@
 Atlas
 Copyright (C) 2026 Sspart Enterprise Private Limited
 
-Atlas is free software: you can redistribute it and/or modify it under the
-terms of the GNU Affero General Public License, version 3 only, as published by
-the Free Software Foundation, together with the additional terms below. It comes
-with no warranty. The full text is in the LICENSE file and at
+Atlas is free software. You may use it for any purpose, including commercially
+and inside a business, without paying anyone. You may change it and share it
+under the terms of the GNU Affero General Public License, version 3 only, as
+published by the Free Software Foundation, together with the additional terms
+below. It comes with no warranty. The full text is in the LICENSE file and at
 https://www.gnu.org/licenses/agpl-3.0.html.
+
+In short: Atlas is free, and the credit to SSPART stays. This summary does not
+change the terms.
 
 If you run a modified version of Atlas that people use over a network, section
 13 of the License requires you to offer them its complete source code.
@@ -13,35 +17,51 @@ If you run a modified version of Atlas that people use over a network, section
 
 ADDITIONAL TERMS UNDER SECTION 7 OF THE LICENSE
 
-These terms apply to all of Atlas except third-party software.
+These terms apply to all of Atlas except third-party software. They cover the
+original, modified versions and works based on Atlas, including versions people
+use over a network.
 
 1. Attribution (section 7(b)). You must preserve these legal notices and author
-   attributions, in Atlas and in works based on it:
+   attributions:
 
-   a. this NOTICE file, and the copyright notices in the source code;
+   a. this NOTICE file, and the copyright and licence notices in the source
+      code;
    b. where the work has an interactive user interface, the attribution
       "by SSPART", with the SSPART logo and a working link to
-      https://sspart-enterprise.com, in the Appropriate Legal Notices the work
-      displays (in Atlas, the Help & About page); and
-   c. the same attribution where Atlas itself shows it in the sidebar and on
-      the sign-in and setup pages, for as long as the work has those parts.
+      https://sspart-enterprise.com, as part of the Appropriate Legal Notices
+      the work displays. In Atlas, those notices are the Help & About page, the
+      menu entry that opens it, and the legal notice on the pages shown before
+      sign-in; and
+   c. the same attribution on every page where Atlas itself shows it, on every
+      screen size: the sidebar, the top bar on phones and when the sidebar is
+      collapsed, and the sign-in, setup and password pages.
 
-   You may restyle or move an attribution, as long as it stays legible and
-   easy to find.
+   Do not remove, hide, cover or disable an attribution, and do not make it
+   illegible. You may restyle or move it, as long as it stays legible and is
+   visible in normal use without opening a menu.
 
 2. Origin (section 7(c)). Do not misrepresent the origin of Atlas. Mark
    modified versions in a reasonable way as different from the original.
 
-3. Names and logos (section 7(e)). The License grants no rights in the names
-   "SSPART" and "Atlas" or in their logos, except to describe where the work
-   comes from and to show the attribution required by term 1. Do not suggest
-   that SSPART endorses or supports your version.
+3. Names and logos (section 7(e)). The License grants no trademark rights in
+   the names "SSPART" and "Atlas" or in their logos. You may, and where term 1
+   says so you must, show them to give the attribution, and you may use the
+   names to describe where the work comes from. Do not suggest that SSPART
+   endorses or supports your version.
+
+If part of these terms cannot be enforced, the rest still applies.
 
 
 EARLIER VERSIONS
 
-Early versions of Atlas were published under the Apache License 2.0. They stay
-available under that licence. This notice covers the version it comes with.
+Atlas's history contains versions published under other terms:
+
+- Until 21 October 2026, versions carry the Apache License 2.0. They stay
+  available under that licence.
+- From 21 October 2026 until 29 December 2026, versions carry an "all rights
+  reserved" notice. Sspart Enterprise Private Limited now also offers those
+  versions under the terms of this file: the License and the additional terms
+  above.
 
 
 THIRD-PARTY SOFTWARE

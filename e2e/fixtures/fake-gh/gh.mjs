@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // A stand-in for the GitHub CLI on the e2e API's PATH (global-setup.ts), so a
 // workflow's "open a PR" step never reaches api.github.com. `pr create` in a
 // checkout of a fake GitHub repo (helpers/fake-github.ts) answers like gh does

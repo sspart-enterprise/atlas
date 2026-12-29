@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { TRANSPORT_TIMEOUT_MS, type ExternalNotificationTransport } from './types.js';
 
 export const TELEGRAM_MAX_CHARS = 4096;

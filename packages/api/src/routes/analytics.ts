@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { itemWorkCols, runSpendCols, spendScope, spendWhere, workWhere } from '../services/authz.js';
 import type { App } from '../http/app.js';
 import { sql, type RawBuilder } from 'kysely';

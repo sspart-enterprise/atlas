@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // The HTTP listener in front of ./http-handler.ts, shared by the API's
 // in-process host (packages/api/src/plugins/mcp-host.ts) and the standalone
 // process (./http.ts).

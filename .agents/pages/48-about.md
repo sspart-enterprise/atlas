@@ -18,7 +18,7 @@ The one help page, for everyone: which build this server runs (bug reports, supp
   - **Built** — `build_date` in local time; hidden when absent
   - **Database schema** — newest applied migration, e.g. `010_personal_jira`
   - **Runner** — `protocol {runner_version}` (`RUNNER_PROTOCOL_VERSION`; runners on another protocol are refused)
-- **Help** card: **Documentation** and **Source code** links; **Licence** — GNU AGPL v3 link, **Additional terms** → `NOTICE`, and the copyright, right-to-share and no-warranty text; then **Open on GitHub**, **Open docs** and (signed in) **Show the Get started checklist**, which clears this browser's `atlas.getStarted.dismissed.<userId>` key and goes to the Dashboard.
+- **Help** card: **Documentation** and **Source code** links; **Licence** — `LegalNotice`: copyright, free to use, share and change (also commercially), the GNU AGPL v3 link, **additional terms** → `NOTICE`, no warranty; then **Open on GitHub**, **Open docs** and (signed in) **Show the Get started checklist**, which clears this browser's `atlas.getStarted.dismissed.<userId>` key and goes to the Dashboard.
 - **Report a bug** card: **Open GitHub Issues** (new tab).
 - **Credits** card: **Made by** (the "by SSPART" logo link and contact email) and **Thanks**.
 
@@ -30,6 +30,7 @@ The one help page, for everyone: which build this server runs (bug reports, supp
 
 ## Edge cases / quirks
 - The Licence row and the Credits logo are Atlas's Appropriate Legal Notices (AGPL section 0), and `NOTICE` term 1(b) names this page. Keep all of it: copyright, no warranty, the right to share, the licence link, and the attribution.
+- `NOTICE` term 1(c): "by SSPART" is visible on every page at every width without opening a menu. The sidebar shows it; the top bar takes over on phones and when the sidebar is collapsed (`AppShell.tsx`); `AuthCard` shows it with `LegalNotice` on /login, /setup and the forced password change. `e2e/a11y/every-route.spec.ts` checks every route.
 
 ## Permissions / guards
 - Any signed-in user (`AuthGate`; API rule `user`).

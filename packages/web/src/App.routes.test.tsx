@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 /**
  * Every route in App.tsx resolves to the page it names. Each page module is
  * stubbed so this exercises the route table and its lazy loaders (a wrong

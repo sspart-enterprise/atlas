@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import type { IPublishedWorkflowDetail, IWorkflow, IWorkflowRunDetail, IWorkflowRunStep, IWorkflowTemplate } from '@atlas/shared';
 
 const ISO = '2026-09-14T10:00:00.000Z';

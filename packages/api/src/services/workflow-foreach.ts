@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { foreachChildState, type IForeachProgress, type WorkflowRunStatus } from '@atlas/shared';
 
 // For-each step (design 2026-12-08): pure planning over the step's per-repo

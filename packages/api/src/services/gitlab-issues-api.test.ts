@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { accessLevel, closeIssue, listIssues, listNotes, postNote } from './gitlab-issues-api.js';
 import { gitlabApiBase } from './git-providers/gitlab.js';

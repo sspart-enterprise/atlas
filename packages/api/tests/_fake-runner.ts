@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // A runner socket the test drives by hand: what `attachRunnerSocket` sees
 // behind `/api/runners/connect`, minus the WebSocket. Tests read what the
 // server sent (`of`) and answer as the runner would (`receive`, `autoReply`).

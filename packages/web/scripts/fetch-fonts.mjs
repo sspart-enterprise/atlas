@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Self-host the app's fonts (ADR 0030). Downloads Inter, Anek Latin and JetBrains Mono from Google Fonts, and writes:
 //   src/assets/fonts/*.woff2   the font files (Vite hashes them)
 //   src/theme/fonts.css        the @font-face rules

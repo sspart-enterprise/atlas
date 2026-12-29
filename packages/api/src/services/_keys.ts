@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { db } from '../db/kysely-client.js';
 
 // Allocates the next per-project issue key (e.g. "PRJ-7"). Reserves the

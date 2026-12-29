@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Reviewer agents must ship a required checklist.
 //
 // `agent-runner-outcome-routing.ts:72-74` treats an empty required checklist

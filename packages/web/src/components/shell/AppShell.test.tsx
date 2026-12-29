@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -105,6 +107,28 @@ describe('AppShell', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
         expect(screen.getByText('Alerts & Admin')).toBeInTheDocument();
         expect(window.localStorage.getItem('atlas.sidenavCollapsed')).toBe('0');
+    });
+
+    // NOTICE term 1: visible on every page without opening a menu.
+    it.each([
+        ['with the sidebar open', '0', false],
+        ['with the sidebar collapsed', '1', false],
+        ['on a phone', '0', true],
+    ])('shows the SSPART credit once %s', async (_, collapsed, phone) => {
+        countsMock.mockReturnValue({});
+        server.use(...defaultHandlers);
+        window.localStorage.setItem('atlas.sidenavCollapsed', collapsed);
+        mobile = phone;
+        const matchMedia = window.matchMedia;
+        if (phone) window.matchMedia = (query) => ({ ...matchMedia(query), matches: query.includes('max-width') });
+        try {
+            renderWithProviders(<Shell />);
+            expect(await screen.findAllByRole('link', { name: 'by SSPART' })).toHaveLength(1);
+        } finally {
+            mobile = false;
+            window.matchMedia = matchMedia;
+            window.localStorage.removeItem('atlas.sidenavCollapsed');
+        }
     });
 
     it('asks before navigating away from a dirty draft', async () => {

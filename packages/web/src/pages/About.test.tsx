@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { describe, expect, it } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
@@ -29,9 +31,9 @@ describe('About', () => {
         expect(await screen.findByRole('link', { name: 'SSPART' })).toHaveAttribute('href', 'https://sspart-enterprise.com');
         expect(screen.queryByText('Stack')).toBeNull();
         // The four things AGPL section 0 asks of "Appropriate Legal Notices"; NOTICE term 1 hangs on them.
-        expect(screen.getByText(/© 2026 Sspart Enterprise Private Limited.*share and change it.*no warranty/)).toBeInTheDocument();
+        expect(screen.getByText(/© 2026 Sspart Enterprise Private Limited.*share and change it, also commercially.*no warranty/)).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'GNU AGPL, version 3' })).toHaveAttribute('href', 'https://www.gnu.org/licenses/agpl-3.0.html');
-        expect(screen.getByRole('link', { name: 'Additional terms' })).toHaveAttribute('href', 'https://github.com/sspart-enterprise/atlas/blob/main/NOTICE');
+        expect(screen.getByRole('link', { name: 'additional terms' })).toHaveAttribute('href', 'https://github.com/sspart-enterprise/atlas/blob/main/NOTICE');
     });
 
     // W11 Task 13: Help restores a hidden Get started checklist and goes home.

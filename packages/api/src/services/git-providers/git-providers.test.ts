@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const m = vi.hoisted(() => ({ openPullRequest: vi.fn(async () => ({ opened: true, url: 'https://github.com/o/r/pull/1', alreadyExists: false })) }));

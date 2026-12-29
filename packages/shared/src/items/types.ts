@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import type { IssuePriority, IssueStatus, IssueType } from '../types/index.js';
 
 // Single unified item shape (mirrors the `items` table in Postgres after the

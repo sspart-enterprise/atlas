@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // The runner gateway driven through a fake socket: the protocol edges the
 // in-process integration test (runner-integration.test.ts) cannot provoke on
 // purpose — refusals, a second process, heartbeats lapsing, grace expiry,

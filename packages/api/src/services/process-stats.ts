@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { mainPoolStats, type IPoolStats } from '../db/kysely-client.js';
 import { runOutputRegistry } from './agent-runner.js';

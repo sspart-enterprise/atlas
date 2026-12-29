@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Covers tickAgentScheduler branches that the existing
 // agent-schedule-registry.test.ts doesn't reach because it never calls
 // tickAgentScheduler directly.

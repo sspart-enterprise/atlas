@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // A Condition step's expression: `<var> <op> <literal>`, or `<var> exists`.
 // Pure and total: a bad expression is a value (`{ error }`), never a throw.
 

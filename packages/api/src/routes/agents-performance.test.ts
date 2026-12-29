@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // GET /api/agents/:id/performance, starter tests and the empty-suite refusal.
 import type { App } from '../http/app.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';

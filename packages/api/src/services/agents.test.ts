@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Service-layer tests for agentsService (src/services/agents.ts).
 // These test the DB operations directly, not via app.inject (that's
 // src/routes/agents.test.ts).

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // A second API replica as a test double: its own `api_replicas` row and a raw
 // LISTEN connection that decodes bus frames the way a real replica would.
 

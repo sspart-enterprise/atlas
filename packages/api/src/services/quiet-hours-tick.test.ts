@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // The minute tick across a quiet-hours boundary, on a fake clock: a reminder
 // that fires at 23:30 inside a 22:00 → 08:00 window is held, survives the
 // 07:59 tick, and goes out on the 08:00 tick. Only `Date` is faked, so the pg

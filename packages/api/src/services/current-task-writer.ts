@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Current-task writer — extracts the per-run item snapshot to
 // `<worktree>/.atlas/current-task.md` so the slash-command body can
 // `Read` it instead of having the same blob inlined into a 25 KB prompt

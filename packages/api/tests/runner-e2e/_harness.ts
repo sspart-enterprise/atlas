@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Shared by the runner e2e files: the fake CLIs on a scratch PATH, a "machine"
 // per runner, the real `atlas-runner` process, its device-code registration,
 // and the Delivery fixtures. Each test file gets its own copy of this module

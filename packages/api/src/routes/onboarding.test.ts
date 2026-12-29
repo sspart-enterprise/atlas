@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // GET /api/onboarding (Wave 11): the Get started checklist. One done and one not-done case per
 // rule, F8 (a signed-in person only), F18 (booleans only, never a shared runner's id or name) and
 // quick_workflow_id from visible projects only.

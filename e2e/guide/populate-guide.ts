@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Phase 2 of the guide stack (scripts/guide-stack.sh): give every page the
 // guide photographs real content, made through the API the way the Owner would
 // make it — and REAL agent runs, so Runs, Analytics, diffs, Tests and terminal

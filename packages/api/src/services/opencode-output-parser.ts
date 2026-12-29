@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Reads `opencode run --format json` output: one event per line, each with a
 // numeric `timestamp`, a `sessionID` and a `part`. `step_start` / `step_finish`
 // bracket one model call; `step_finish.part.tokens` carries its usage.

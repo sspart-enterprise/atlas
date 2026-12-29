@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Test harness for the principal hook (Atlas Enterprise P0). Every /api route
 // needs a session now, so route tests build the app through `buildTestApp`,
 // which signs each `app.inject` call in as a fixed test user. The user and its

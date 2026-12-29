@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Task titles for the seeded history (analytics-seed.ts), 50 per project, so no two Tasks share one.
 const lines = (s: string) => s.trim().split('\n').map((l) => l.trim());
 

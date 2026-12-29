@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // `codex` stand-in for the runner e2e suite (runner-process.e2e.ts), beside
 // fake-claude.mjs on the real `atlas-runner` process's PATH (and its
 // ATLAS_CODEX_BINARY). Event shapes follow the Task 1 fixtures for

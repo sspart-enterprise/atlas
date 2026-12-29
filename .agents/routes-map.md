@@ -131,7 +131,7 @@ ADMIN HUB (pages/AdminLayout.tsx — "Admin" header + a scrollable section tab r
   Audit log           /admin/audit
 
 FOOTER
-  SSPART attribution · collapse chevron
+  SSPART attribution (moves to the top bar when collapsed) · collapse chevron
 
 TOP BAR
   Account menu        avatar + display name
@@ -148,7 +148,7 @@ The shell is `SspartAppShell` from `@sspart/ui`, set up in `components/shell/App
 Below the `md` breakpoint (`<900px`, via `useIsMobile()` in `packages/web/src/hooks/useIsMobile.ts`):
 
 - The sidebar moves into a drawer, opened by the top bar's "Open navigation" button. It lists every destination, with the SSPART attribution at its foot, and closes when a link is followed.
-- The top bar shows the page title (set per page via `useSetPageTitle()` from `PageTitleContext`) in place of the logo, and respects `env(safe-area-inset-top)`.
+- The top bar shows "by SSPART" on every page (`NOTICE` term 1), and the page title (set per page via `useSetPageTitle()` from `PageTitleContext`) in place of the logo, and respects `env(safe-area-inset-top)`.
 - A bottom bar holds four destinations: **Dashboard** (`/`), **Tasks** (`/tasks`, also active on `/sub-tasks/:id`), **Queue** (`/queue`) and **Notifications** (`/notifications`).
 - The Shortcuts button hides below `md` (no keyboard on touch devices).
 - List pages (Projects, Tasks, Agents, Credentials) hide their top-right "+ New X" button on mobile and mount a `PageFab` instead, positioned above the bottom nav (`bottom: calc(80px + env(safe-area-inset-bottom))`).

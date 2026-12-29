@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Phase F — production bundle health gate.
 //
 // Reads packages/web/dist/assets/*.js after a `pnpm -F @atlas/web build`,

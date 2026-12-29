@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Seed for scripts/guide-stack.sh — the user-guide screenshots.
 //
 // Only what the API cannot create for us goes here: the catalog sync, the

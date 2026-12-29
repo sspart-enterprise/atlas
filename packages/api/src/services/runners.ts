@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import type { Req } from '../http/app.js';
 import type { IRunner, IRunnerCheckoutInfo, IRunnerConnectRequest, IRunnerDetail, IRunnerDeviceCode, IRunnerDeviceToken, IRunnerJob, IRunnerRecentRun, UpdateRunnerInput, WorkflowRunStatus } from '@atlas/shared';

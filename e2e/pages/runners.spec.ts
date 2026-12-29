@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { test, expect } from '@playwright/test';
 import { API } from '../helpers/api.js';
 import { RUNNER_PROTOCOL_VERSION } from '../../packages/shared/src/runner-protocol/index.js';

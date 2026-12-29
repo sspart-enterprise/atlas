@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // What an agent actually DID, from the transcript it already wrote.
 //
 // Every dispatch stores its raw stream-json in `agent_runs.output_text`, and

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { z } from 'zod';
 import { CreateWorkflowSchema, FOREACH_CHILD_STATES, UpdateWorkflowSchema, WorkflowGraphSchema, WorkflowStepSchema, buildWorkflowGraph, foreachChildState } from '@atlas/shared';
 import type { ForeachChildState, IWorkflowGraph, WorkflowInputKind, WorkflowRunStatus, WorkflowStep } from '@atlas/shared';

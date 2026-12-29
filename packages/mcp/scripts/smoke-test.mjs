@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Smoke test for the MCP server's tool surface.
 //
 // Boots the MCP server from source over stdio (through tsx, the way

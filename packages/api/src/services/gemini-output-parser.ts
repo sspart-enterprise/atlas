@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Reads `gemini -p … --output-format stream-json` output: one event per line,
 // `init`, `message`, `tool_use`, `tool_result`, `error` and a final `result`.
 // Field names, tool names and the MCP naming rule are read from

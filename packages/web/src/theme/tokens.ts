@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // What Atlas adds to the @sspart tokens: status and chart roles, label colours, and the code surfaces.
 import { COLOR } from './colors.js';
 

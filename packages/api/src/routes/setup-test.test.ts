@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // POST /api/projects/:id/repos/:repoId/setup-test (Wave 11, ADR 0049): a repo's setup script on the
 // caller's own runner, streamed back over `dry_run_*` SSE to the caller only. Driven with a fake runner.
 import type { App } from '../http/app.js';

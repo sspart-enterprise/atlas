@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // The load scenario (Wave 9): `pnpm -F @atlas/api test:load`. One `it` per
 // replica count in LOAD_REPLICAS (cluster → drivers → sampler → steady phase →
 // drain → results → stop), then the verdict across them. Never part of

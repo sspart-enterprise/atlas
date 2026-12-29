@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // The terminal routes in runner mode: every lifecycle step goes
 // to the caller's runner, here a fake socket that answers each job.
 import type { App } from '../http/app.js';

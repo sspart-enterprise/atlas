@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { z } from 'zod';
 import { AGENT_KIND_SLUGS, ANALYTICS_WINDOWS } from '../types/index.js';
 import { AGENT_CLIS } from '../cli/index.js';

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Start the local Atlas Postgres container and wait until it accepts
 // connections. Cross-platform replacement for the former db-up.ps1.
 //

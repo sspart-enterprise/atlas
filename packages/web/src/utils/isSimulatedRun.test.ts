@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { describe, expect, it } from 'vitest';
 import { isSimulatedRun } from './isSimulatedRun.js';
 import type { IAgentRun } from '@atlas/shared';

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Two API replicas on one Postgres. Replica A is this test process (in-process
 // app, the same replica/bus registrations main.ts makes, no minute poller);
 // replica B is a real `src/main.ts` child process, mocked nowhere; a small TCP

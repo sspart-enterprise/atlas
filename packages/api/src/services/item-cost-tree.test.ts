@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Item cost tree (analytics drill-down). Covers the recursive-CTE rollup +
 // the paginated rows endpoint. Exercises pagination clamps, empty cases,
 // optional type filter, and the cache-read tokens / depth fields.

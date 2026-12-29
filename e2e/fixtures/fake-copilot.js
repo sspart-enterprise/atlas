@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // 2026-06-25 - Terminal v1 fake-copilot binary for Playwright E2E.
 //
 // Mirrors fake-claude.js but emits `[fake-copilot]` markers so specs can

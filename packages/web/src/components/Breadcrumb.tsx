@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import type { ReactNode } from 'react';
 import { SspartBreadcrumbs, SspartStack, type SspartCrumb } from '@sspart/ui/layout';
 import { RouterLink } from './RouterLink.js';

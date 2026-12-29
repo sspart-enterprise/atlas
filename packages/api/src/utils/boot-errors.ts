@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Wraps a boot-time async step so any throw → log + process.exit(1).
 // Lives in its own module so W4 can later extend it into a typed error
 // envelope (utils/errors.ts) without merge conflicts.

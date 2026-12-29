@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import type { IExternalCiCheck } from '@atlas/shared';
 import { CI_MAX_PAGES, type CiResult } from '../ci-routing.js';
 import { credentialsService } from '../credentials.js';

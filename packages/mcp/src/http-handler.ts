@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // HTTP transport entry point for the Atlas MCP. Used by the API process
 // (packages/api/src/plugins/mcp-host.ts) to expose the same tool surface
 // as the stdio entry (./index.ts) but reachable over HTTP at a fixed port.

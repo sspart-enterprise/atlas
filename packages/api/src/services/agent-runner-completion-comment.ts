@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import type { IRunOutcome, IssueType } from '@atlas/shared';
 
 // 2026-06-08 — Two body shapes only:

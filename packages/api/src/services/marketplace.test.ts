@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Marketplace service spec. Exercises the seed → install → diff → accept
 // path against the test Postgres DB (no mocks; the runtime is the contract
 // under test). Each test inserts a synthetic catalog row directly into

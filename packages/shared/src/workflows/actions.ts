@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // The pure halves of the HTTP and Extract workflow steps: building the request,
 // reading the response, pulling a value out of file text, and every limit and
 // message both executors share. No I/O of its own (`readCappedBody` reads only

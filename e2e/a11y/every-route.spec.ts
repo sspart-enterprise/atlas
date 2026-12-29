@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
@@ -134,6 +136,30 @@ async function sweep(page: Page, url: string) {
     expect(summary, `${url}\n${summary.join('\n')}`).toEqual([]);
 }
 
+/** NOTICE term 1: "by SSPART" is on the page, uncovered, without opening a menu. */
+async function expectCredit(page: Page, url: string) {
+    const desktop = page.viewportSize()!;
+    for (const size of [desktop, { width: 360, height: 740 }, { width: 820, height: 1180 }]) {
+        await page.setViewportSize(size);
+        const credit = page.getByRole('link', { name: /by SSPART$/ });
+        // Retried as a whole: a resize moves the credit between the sidebar and the top bar.
+        await expect(async () => {
+            await expect(credit).toHaveCount(1);
+            const shown = await credit.evaluate((el: HTMLAnchorElement) => {
+                el.scrollIntoView({ block: 'nearest' });
+                const r = el.querySelector('img')!.getBoundingClientRect();
+                return {
+                    href: el.getAttribute('href'),
+                    whole: r.width > 20 && r.left >= 0 && r.right <= window.innerWidth,
+                    uncovered: el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)),
+                };
+            }, undefined, { timeout: 1000 });
+            expect(shown).toEqual({ href: 'https://sspart-enterprise.com', whole: true, uncovered: true });
+        }, `${url} at ${size.width}px`).toPass({ timeout: 10_000 });
+    }
+    await page.setViewportSize(desktop);
+}
+
 for (const mode of ['light', 'dark'] as const) {
     test.describe(`every route · ${mode}`, () => {
         for (const r of ROUTES) {
@@ -144,6 +170,7 @@ for (const mode of ['light', 'dark'] as const) {
                         const p = await ctx.newPage();
                         await setThemeMode(p, mode);
                         await sweep(p, r.url(ids));
+                        await expectCredit(p, r.url(ids));
                     } finally {
                         await ctx.close();
                     }
@@ -151,6 +178,7 @@ for (const mode of ['light', 'dark'] as const) {
                 }
                 await setThemeMode(page, mode);
                 await sweep(page, r.url(ids));
+                await expectCredit(page, r.url(ids));
             });
         }
     });

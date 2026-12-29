@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { useState } from 'react';
 import { useClearSlackApp, useSaveSlackApp, useSlackApp } from '../../hooks/useChat.js';
 import { useToast } from '../../hooks/useToast.js';

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Theme 11 — SDLC commit discipline.
 //
 // One commit per chore. Every issue-attached agent run gets this

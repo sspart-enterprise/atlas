@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // node-pty ships a prebuilt `spawn-helper` binary that every PTY spawn on
 // macOS/Linux execs (see node-pty/lib/unixTerminal.js: `helperPath =
 // native.dir + '/spawn-helper'`). pnpm's tarball extraction drops the

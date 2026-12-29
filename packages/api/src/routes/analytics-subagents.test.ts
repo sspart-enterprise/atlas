@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // GET /api/analytics → topTerminalSessions[].subagents: the per-session
 // subagent drill-down, with full rows and rows whose numbers are unknown.
 import type { App } from '../http/app.js';

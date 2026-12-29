@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Workstream #4 (2026-06-02) — Agent model strings are stored in the
 // CLI-correct form directly on `agents.model`. The composite FK
 // `agents (cli, model) → cli_models (cli, model_name)` (migration 061)

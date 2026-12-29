@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // SCIM bodies as Okta and Entra ID send them (ADR 0044), for the api tests.
 // Each builder returns the request body; `findUser` returns the query string.
 

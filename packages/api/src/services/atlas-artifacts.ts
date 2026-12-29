@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Paths the agents write for Atlas's own use. They are working notes, not
 // product code, so they must never reach a commit or a pull request. Found
 // when Apple Shop's PRs carried generated spec and QA files into the repo.

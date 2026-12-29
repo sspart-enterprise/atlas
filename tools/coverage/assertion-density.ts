@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Theme 12 — assertion-density check.
 //
 // Walks every `*.test.{ts,tsx}` in `packages/` and counts:

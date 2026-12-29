@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vitest';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
 import { mintInstallationToken, refreshCredential, refreshExpiring } from './github-app-tokens.js';

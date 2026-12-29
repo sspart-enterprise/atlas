@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { describe, it, expect, afterEach } from 'vitest';
 import { ollamaEnv, ollamaBaseUrl, OLLAMA_DEFAULT_BASE_URL } from './ollama-env.js';
 

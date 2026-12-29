@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 /**
  * True when a member's query clause, wrapped in parentheses and ANDed onto a
  * source's scope, stays inside it: it never closes a parenthesis it didn't

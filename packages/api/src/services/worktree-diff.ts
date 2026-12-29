@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // 2026-08-04 — Terminal finalize diff.
 //
 // Feeds the Stop-session review modal, which is the gate before Atlas commits,

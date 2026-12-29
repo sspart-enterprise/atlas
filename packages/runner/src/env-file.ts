@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { existsSync, readFileSync, statSync } from 'node:fs';
 
 // The runner's env file (ADR 0049): `~/.atlas-runner/<name>/env`, KEY=VALUE per line,

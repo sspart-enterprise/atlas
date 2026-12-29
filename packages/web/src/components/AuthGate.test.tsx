@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { describe, expect, it } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -66,6 +68,9 @@ describe('AuthGate', () => {
         renderGate();
         expect(await screen.findByRole('heading', { name: 'Set a new password' })).toBeInTheDocument();
         expect(screen.queryByText('the shell')).not.toBeInTheDocument();
+        // NOTICE term 1: the pages outside the shell carry the credit and the legal notice too.
+        expect(await screen.findByRole('link', { name: 'Atlas, by SSPART' })).toHaveAttribute('href', 'https://sspart-enterprise.com');
+        expect(screen.getByText(/© 2026 Sspart Enterprise Private Limited/)).toBeInTheDocument();
 
         // The form loads on demand.
         const save = await screen.findByRole('button', { name: 'Change password' });

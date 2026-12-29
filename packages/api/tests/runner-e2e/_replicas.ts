@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // A real `src/main.ts` replica as a child process, and the small TCP front
 // that stands in for a load balancer. Shared by `two-replicas.e2e.ts` and the
 // load harness (`tests/load/`). Must not import `_harness.ts` (it makes a

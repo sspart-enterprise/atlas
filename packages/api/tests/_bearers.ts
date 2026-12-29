@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Bearer headers for the non-cookie principals, for authz tests:
 // an org admin's run token, a SCIM token and a runner token.
 import { createHash, randomBytes } from 'node:crypto';

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Config repo (ADR 0056): the server's configuration, committed to a git repo
 // an org admin picks, so moving the server (cloud, on-prem, another host) is a
 // restore instead of a rebuild.

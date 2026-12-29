@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Workflow engine (ADR 0014, ADR 0015).
 //
 // A workflow run owns one worktree + branch for its whole life. Each agent

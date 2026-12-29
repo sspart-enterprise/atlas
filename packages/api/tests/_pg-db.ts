@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Postgres test fixture. The whole api test suite shares ONE PG database
 // (`atlas_test` by default) — migrations are applied once in the
 // vitest `globalSetup`, and each test calls `truncateAll()` in `beforeEach`

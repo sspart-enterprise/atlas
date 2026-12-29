@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // One SSE stream per tab — shared across every hook that needs it.
 //
 // Before this module, `useSSE` + `useCloneJob` + `useDeleteJob` +

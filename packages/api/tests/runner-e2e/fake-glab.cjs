@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // `glab` stand-in for the runner e2e suite (runner-process.e2e.ts), beside
 // fake-gh.cjs and loaded the same way: a shell script elsewhere, and on Windows
 // `glab.exe` (a hard link to node.exe) with this file preloaded through

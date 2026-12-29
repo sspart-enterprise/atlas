@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // loadHintContext (what a hint is worked out from) and runsForViewer (F16/F17 at response time).
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { IFailureHint } from '@atlas/shared';

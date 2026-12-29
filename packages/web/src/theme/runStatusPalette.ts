@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Agent-run statuses, in the same tones as the item statuses they correspond to (STATUS_PALETTE).
 import type { RunStatus } from '@atlas/shared';
 import { STATUS_TONE, type StatusPaletteEntry } from './tokens.js';

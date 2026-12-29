@@ -1,13 +1,15 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { Suspense, type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import { AtlasApiError } from '../api/api.js';
 import { useLogout, useMeQuery, useSetupStatus } from '../hooks/useAuth.js';
 import { COLOR } from '../theme/colors.js';
+import { AuthCard } from './AuthCard.js';
 import { BrandedFallback } from './BrandedFallback.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { SspartButton } from '@sspart/ui/button';
-import { SspartText } from '@sspart/ui/layout';
 
 // Only a person whose password an admin set sees it: kept out of the startup bundle.
 const ChangePasswordForm = lazyNamed(() => import('./ChangePasswordForm.js'), 'ChangePasswordForm');
@@ -56,59 +58,20 @@ export function AuthGate({ children }: { children: ReactNode }) {
 function ForcedPasswordChange() {
     const logout = useLogout();
     return (
-        <Box
-            sx={{
-                minHeight: '100vh',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                background: COLOR.bg.surface,
-                px: 1,
-            }}
-        >
-            <Box
-                sx={{
-                    width: '100%',
-                    maxWidth: 400,
-                    p: 2,
-                    borderRadius: '12px',
-                    border: `1px solid ${COLOR.border.base}`,
-                    background: COLOR.bg.elevated,
-                }}
-            >
-                <SspartText
-                    variant='h4'
-                    as='h1'
-                    sx={{
-                        mb: 0.5
-                    }}>
-                    Set a new password
-                </SspartText>
-                <SspartText
-                    variant='body3'
-                    tone='secondary'
-                    sx={{
-                        mb: 1.5
-                    }}>
-                    An admin set your current password. Choose your own to continue.
-                </SspartText>
-                {/* Holds the form's height while its chunk loads, so Sign out does not jump. */}
-                <Suspense fallback={<Box sx={{ minHeight: 244 }} />}>
-                    <ChangePasswordForm />
-                </Suspense>
-                <Box
-                    sx={{
-                        mt: 1
-                    }}>
-                    <SspartButton
-                        tone='neutral'
-                        variant='ghost'
-                        size="small"
-                        onClick={() => logout.mutate(undefined, { onSettled: () => window.location.assign('/login') })}>
-                        Sign out
-                    </SspartButton>
-                </Box>
+        <AuthCard title="Set a new password" subtitle="An admin set your current password. Choose your own to continue.">
+            {/* Holds the form's height while its chunk loads, so Sign out does not jump. */}
+            <Suspense fallback={<Box sx={{ minHeight: 244 }} />}>
+                <ChangePasswordForm />
+            </Suspense>
+            <Box sx={{ mt: 1 }}>
+                <SspartButton
+                    tone='neutral'
+                    variant='ghost'
+                    size="small"
+                    onClick={() => logout.mutate(undefined, { onSettled: () => window.location.assign('/login') })}>
+                    Sign out
+                </SspartButton>
             </Box>
-        </Box>
+        </AuthCard>
     );
 }
