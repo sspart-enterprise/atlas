@@ -8,7 +8,7 @@ import { hostEnv } from './git-env.js';
 // `parseClaudeCostFromOutput` directly, not `cli-dialects.ts`'s dispatcher:
 // the judge always spawns `claude`, so the dispatcher would only pick this branch.
 import { parseClaudeCostFromOutput } from './claude-cost-parser.js';
-import { parseRunOutcome } from './run-outcome-parser.js';
+import { extractClaudeResultText, parseRunOutcome } from './run-outcome-parser.js';
 import type { JudgeVerdict } from '../db/types.js';
 import type { IPromptOneshotResult } from '@atlas/shared';
 import { callRunner } from './runner-rpc.js';
@@ -179,6 +179,7 @@ export async function judgeAgentTestRun(
     const prompt = buildPrompt(criteria, evidence);
     let cost_usd: number | null = null;
     let outcome: ReturnType<typeof parseRunOutcome> = null;
+    let said = '';
     // Asked again once when the block is missing: that is a slip of format, not
     // a verdict. A verdict is never asked for twice.
     for (let attempt = 0; attempt < 2 && !outcome; attempt++) {
@@ -203,9 +204,10 @@ export async function judgeAgentTestRun(
         // Reuse the block the whole product already speaks. A bespoke JSON
         // contract would be a second parser to write, cover and keep honest.
         outcome = parseRunOutcome(raw);
+        said = extractClaudeResultText(raw) ?? raw;
     }
     if (!outcome) {
-        return { verdict: 'abstained', reason: 'the judge did not answer in the expected form', cost_usd };
+        return { verdict: 'abstained', reason: `the judge did not answer in the expected form. It said: ${said.trim().slice(0, 300)}`, cost_usd };
     }
     // A block with no summary is still a verdict; the reason is just empty.
     const reason = outcome.summary ?? '';

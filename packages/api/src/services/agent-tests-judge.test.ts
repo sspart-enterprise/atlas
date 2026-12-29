@@ -97,7 +97,7 @@ describe('judgeAgentTestRun', () => {
         spawn.mockReturnValue(fakeChild('I think it was fine, probably.'));
         expect(await judgeAgentTestRun(['x'], evidence)).toMatchObject({
             verdict: 'abstained',
-            reason: expect.stringContaining('expected form'),
+            reason: 'the judge did not answer in the expected form. It said: I think it was fine, probably.',
         });
     });
 
