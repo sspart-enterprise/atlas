@@ -856,6 +856,7 @@ and notifications in `e2e/fixtures/guide-extras.ts`:
 pnpm guide:stack up        # atlas_guide DB, web :6010, API :6001, MCP :4720, data in /tmp/atlas-guide
 pnpm guide:populate        # people, history, credentials, workflows, Tasks, and real Claude runs
 pnpm guide:capture         # full-page captures into docs/guide/images
+pnpm guide:stack restart   # after a UI change: rebuild, keep the data, then capture again (no new AI runs)
 pnpm guide:stack drop      # remove the DB and /tmp/atlas-guide
 ```
 
