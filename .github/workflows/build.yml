@@ -65,3 +65,17 @@ jobs:
         env:
           PACKAGES: ${{ matrix.package }}
         run: for p in $PACKAGES; do pnpm -F "@atlas/$p" test:coverage || exit 1; done
+
+  # The runner is the part people install on their own machine, so it is the part that has to work there.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+      - run: pnpm -F @atlas/shared test
+      - run: pnpm -F @atlas/runner test
+      # The scripts agents run on Windows. No database there, so without the API's test setup.
+      - run: pnpm -F @atlas/api exec vitest run --config ../shared/vitest.config.ts --root . seed-powershell
