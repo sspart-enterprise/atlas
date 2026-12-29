@@ -102,9 +102,13 @@ describe('judgeAgentTestRun', () => {
     });
 
     it('asks once more when the block is missing, and never twice for a verdict', async () => {
-        spawn.mockReturnValueOnce(fakeChild('I think it was fine, probably.')).mockReturnValue(fakeChild(block('rejected', 'no reason given')));
+        const second = fakeChild(block('rejected', 'no reason given'));
+        const asked = vi.fn();
+        second.stdin.write = asked;
+        spawn.mockReturnValueOnce(fakeChild('I think it was fine, probably.')).mockReturnValue(second);
         expect(await judgeAgentTestRun(['x'], evidence)).toMatchObject({ verdict: 'fail', reason: 'no reason given' });
         expect(spawn).toHaveBeenCalledTimes(2);
+        expect(asked).toHaveBeenCalledWith(expect.stringMatching(/Answer with the block alone/));
     });
 
     it('abstains when the judge could not run', async () => {

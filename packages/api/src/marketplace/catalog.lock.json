@@ -33,7 +33,7 @@
   },
   "agent-coverage-fixer": {
     "version": 2,
-    "hash": "b47804779da3cc62"
+    "hash": "860fd1cda4f3f277"
   },
   "agent-doc-reviewer": {
     "version": 2,
@@ -45,11 +45,11 @@
   },
   "agent-fix-reviewer": {
     "version": 2,
-    "hash": "212f37a7089c228c"
+    "hash": "cf2ee126889c43e8"
   },
   "agent-hygiene-fixer": {
     "version": 2,
-    "hash": "b4f36438e0d6702b"
+    "hash": "94352585f661792a"
   },
   "agent-jira-to-epic": {
     "version": 4,
@@ -65,7 +65,7 @@
   },
   "agent-perf-fixer": {
     "version": 2,
-    "hash": "690e0d26cddd7d88"
+    "hash": "02860c9c8fe605af"
   },
   "agent-po-reviewer": {
     "version": 2,

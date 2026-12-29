@@ -176,13 +176,14 @@ export async function judgeAgentTestRun(
     if (!criteria || criteria.length === 0) return null;
     if (!runnerId && process.env['ATLAS_AI_ENABLED'] !== 'true') return null;
 
-    const prompt = buildPrompt(criteria, evidence);
+    const question = buildPrompt(criteria, evidence);
     let cost_usd: number | null = null;
     let outcome: ReturnType<typeof parseRunOutcome> = null;
     let said = '';
-    // Asked again once when the block is missing: that is a slip of format, not
-    // a verdict. A verdict is never asked for twice.
+    // Asked again once, for the block alone, when it is missing: it wrote its
+    // verdict as prose. A verdict is never asked for twice.
     for (let attempt = 0; attempt < 2 && !outcome; attempt++) {
+        const prompt = attempt === 0 ? question : `${question}\n\nAnswer with the block alone: no analysis, no text before or after it.`;
         let raw: string;
         try {
             if (runnerId) {

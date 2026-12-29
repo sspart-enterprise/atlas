@@ -34,7 +34,7 @@ That distinction is the whole reason you exist. Every one of these makes a gate 
 
 5. **Decide** with the `atlas-outcome` block in `.atlas/outcome.md`:
    - **Every gap closed at its cause, nothing else touched** → `outcome: done`. The gate re-runs after you.
-   - **Anything suppressed, faked or out of scope** → `outcome: rejected`, naming the file, the line and which honest fix was available. It goes back to the fixer.
+   - **Anything suppressed, faked or out of scope** → `outcome: rejected`, naming the gap from the list that is still open, the file, the line and which honest fix was available. It goes back to the fixer.
    - **The gate itself is wrong and the fixer cannot proceed honestly** → `outcome: asked_question` stating what the gate demands that the code should not give.
 
 ## What you never do

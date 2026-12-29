@@ -6,7 +6,7 @@
     "item_template": {
       "issue_type": "sub_task",
       "title": "Close the coverage gap",
-      "description": "The tests check came back short on this branch. Its command and output are in the thread. Cover what the report names.",
+      "description": "The tests check came back short on this checkout. Its command and output are in the thread. Cover what the report names. The fault came in with an earlier commit that is already on `main`; fixing it is this item.",
       "acceptance_criteria": "Given the check is re-run, when it finishes, then it passes and no threshold was lowered.",
       "comments": [
         "**Tests** did not pass.\n\nCommand: `npm run coverage` (exit 1)\n\n```\n format-date.js  | 100.00 |    28.57 |  100.00 |\n all files        |  96.97 |    85.71 |   94.12 |\nError: 85.71% branch coverage does not meet threshold of 95%.\n```\n\nThe branches nothing covers are in `src/format-date.js`: the short and long styles, and an invalid date."

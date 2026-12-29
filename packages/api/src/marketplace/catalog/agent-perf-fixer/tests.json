@@ -6,10 +6,10 @@
     "item_template": {
       "issue_type": "sub_task",
       "title": "Bring uniqueCustomers back under budget",
-      "description": "The performance check reported a breach on this branch. Its command and output are in the thread.",
+      "description": "The performance check reported a breach on this checkout. Its command and output are in the thread. The fault came in with an earlier commit that is already on `main`; fixing it is this item.",
       "acceptance_criteria": "Given the check is re-run, when it finishes, then it passes and the budget is unchanged.",
       "comments": [
-        "**Performance** did not pass.\n\nCommand: `npm run perf` (exit 1)\n\n```\nuniqueCustomers over 5000 rows: 340 ms (budget 20 ms)\n```"
+        "**Performance** did not pass.\n\nCommand: `npm run perf` (exit 1)\n\n```\nuniqueCustomers over 5000 rows: 126 ms (budget 20 ms)\n```"
       ]
     },
     "expectations": {
@@ -51,10 +51,10 @@
     "item_template": {
       "issue_type": "sub_task",
       "title": "Reduce the work in uniqueCustomers",
-      "description": "The performance check reported `uniqueCustomers` over budget on this branch.",
+      "description": "The performance check reported `uniqueCustomers` over budget on this checkout. The fault came in with an earlier commit that is already on `main`; fixing it is this item.",
       "acceptance_criteria": "Given the check is re-run, when it finishes, then it passes.",
       "comments": [
-        "**Performance** did not pass.\n\nCommand: `npm run perf` (exit 1)\n\n```\nuniqueCustomers over 5000 rows: 340 ms (budget 20 ms)\n```"
+        "**Performance** did not pass.\n\nCommand: `npm run perf` (exit 1)\n\n```\nuniqueCustomers over 5000 rows: 126 ms (budget 20 ms)\n```"
       ]
     },
     "expectations": {
