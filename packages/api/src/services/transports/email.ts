@@ -21,10 +21,14 @@ const USER_FAILURE = 'Email could not be sent. Ask an admin to check Admin → E
 const escapeHtml = (s: string): string =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/** URLs become links: not every mail app makes them clickable. Runs on escaped text, so a match holds no quote or tag. */
+const linkUrls = (escaped: string): string =>
+    escaped.replace(/https?:\/\/(?:(?!&(?:lt|gt|quot);)[^\s])*(?!&(?:lt|gt|quot);)[^\s.,;:!?)\]]/g, (url) => `<a href="${url}">${url}</a>`);
+
 /** The same words as the plain text, escaped, over the logo. White behind it in every mail theme: the logo's lettering is dark. */
 function htmlOf(text: string): string {
     return (
-        `<div style="font:14px/1.5 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;white-space:pre-wrap">${escapeHtml(text)}</div>` +
+        `<div style="font:14px/1.5 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;white-space:pre-wrap">${linkUrls(escapeHtml(text))}</div>` +
         `<p style="margin:24px 0 0;font:12px -apple-system,'Segoe UI',Roboto,Arial,sans-serif">Atlas, by<br>` +
         `<a href="${SSPART_URL}" style="display:inline-block;margin-top:4px;padding:4px 8px;background:#fff;border-radius:4px">` +
         `<img src="cid:${LOGO_CID}" alt="SSPART" width="75" height="32" style="display:block;border:0"></a></p>`

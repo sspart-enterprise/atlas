@@ -63,6 +63,13 @@ describe('emailTransport', () => {
         expect(html.match(/<img/g)).toHaveLength(1);
     });
 
+    it('b3) the HTML copy links URLs, and nothing in a URL can leave the link', async () => {
+        await sendMail(smtp, 'pat@acme.test', 's', 'Open https://atlas.test/tasks/A-1?a=1&b=2. Not <https://x.test/"onclick=1>');
+        const { html } = mocks.sendMail.mock.calls[0]![0] as { html: string };
+        expect(html).toContain('Open <a href="https://atlas.test/tasks/A-1?a=1&amp;b=2">https://atlas.test/tasks/A-1?a=1&amp;b=2</a>. Not');
+        expect(html).toContain('<a href="https://x.test/">https://x.test/</a>&quot;onclick=1&gt;');
+    });
+
     it('c) the subject is the first line only, whitespace collapsed, at most 127 characters', () => {
         expect(subjectOf('Needs you\r\nBcc: x@evil.test\nmore')).toBe('Atlas: Needs you');
         expect(subjectOf('Needs you\rBcc: x@evil.test')).toBe('Atlas: Needs you');
