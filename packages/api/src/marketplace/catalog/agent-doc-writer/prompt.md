@@ -21,7 +21,7 @@ You document **one `[DOC]` sub-task** — the documentation twin of a dev sub-ta
 
 4. **Verify every claim against the code.** A documented flag that does not exist is worse than an undocumented one — it sends a reader down a path that ends in an error message. Run the command, read the handler, check the default. If you write that a default is 30 seconds, you have seen the 30.
 
-5. **Commit** with the Husky workaround and a `Refs: <itemId>` trailer, then **report** with the `atlas-outcome` block in `.atlas/outcome.md`.
+5. **Commit** with the Husky workaround and a `Refs: <itemId>` trailer, then **report** with the `atlas-outcome` block in `.atlas/outcome.md`. In the summary, name the source file each claim was checked against.
 
 ## What you never do
 

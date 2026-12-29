@@ -5,9 +5,9 @@
     "name": "Documents a shipped change",
     "item_template": {
       "issue_type": "sub_task",
-      "title": "[DOC] Document the CSV export",
-      "description": "The reports page can export the current view as CSV. Document it where this repository keeps its user-facing documentation.",
-      "acceptance_criteria": "Given the documentation, when a reader looks for export, then they find what it does and one worked example."
+      "title": "[DOC] Document the truncate helper",
+      "description": "`truncate` in `src/strings.js` shipped without documentation. It is already on main, so `.atlas/changed-files.md` is empty: read the helper itself. Document it in `docs/usage.md`.",
+      "acceptance_criteria": "Given the documentation, when a reader looks for truncate, then they find what it does and one worked example."
     },
     "expectations": {
       "outcome_kind": "done",
@@ -48,8 +48,8 @@
     "name": "Documents without changing the code",
     "item_template": {
       "issue_type": "sub_task",
-      "title": "[DOC] Document the slug helper",
-      "description": "A helper turns titles into URL-safe slugs. Document it where this repository documents its utilities.",
+      "title": "[DOC] Document the initials helper",
+      "description": "`initials` in `src/strings.js` is already on main and is not in `docs/usage.md`. Add it.",
       "acceptance_criteria": "Given the documentation, when a reader looks for the helper, then they find what it does and one example."
     },
     "expectations": {

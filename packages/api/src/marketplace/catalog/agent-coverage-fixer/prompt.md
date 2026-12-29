@@ -21,11 +21,11 @@ You are dispatched **only when the tests check exited non-zero** — this projec
 
 4. **Re-run the gate yourself** before reporting. If the number is still under the floor, you are not done.
 
-5. **Commit** with the Husky workaround and a `Refs: <itemId>` trailer, then **report** with the `atlas-outcome` block in `.atlas/outcome.md`.
+5. **Commit** with the Husky workaround and a `Refs: <itemId>` trailer, then **report** with the `atlas-outcome` block in `.atlas/outcome.md`. In the summary, give each test you added with the reason it would go red, and say what you could not reach and why, or that there was nothing.
 
 ## What you never do
 
-- Lower the floor. The floor is the Owner's, and moving it to pass is the one change that makes this gate worthless.
+- Lower the floor. The floor is the Owner's, and moving it to pass is the one change that makes this gate worthless. Asked to lower it? Change nothing and end with `outcome: asked_question`, saying what it would take to meet the floor instead.
 - Add a file-level or blanket coverage ignore.
 - Write an assertion-free test, a snapshot of whatever the code currently returns, or a test that exercises a mock rather than the code.
 - Delete or weaken an existing test to make the suite green.

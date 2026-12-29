@@ -1,7 +1,7 @@
 # 0011. iPad Viewport and Three-Viewport Visual Matrix
 
 **Date:** 2026-07-01
-**Status:** Accepted
+**Status:** Accepted. The snapshot half was removed on 2026-12-29: no baseline was ever recorded, so `e2e/visual/` compared nothing. The iPad project stays.
 
 ## Context
 

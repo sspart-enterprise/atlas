@@ -44,12 +44,20 @@ const AcceptUpgradeBodySchema = z.object({
     fields: z.array(z.enum(['prompt_md', 'settings_json', 'checklists'])).min(1),
 });
 
+const AgentTestSubTaskSchema = z.object({
+    title: z.string().trim().min(1).max(500),
+    acceptance_criteria: z.string().max(20000),
+});
+
 const AgentTestItemTemplateSchema = z.object({
     issue_type: z.enum(['task', 'sub_task']),
     title: z.string().trim().min(1).max(500),
     description: z.string().max(20000).optional(),
     acceptance_criteria: z.string().max(20000).optional(),
     labels: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+    sub_tasks: z.array(AgentTestSubTaskSchema).max(8).optional(),
+    tests_sub_task: AgentTestSubTaskSchema.optional(),
+    comments: z.array(z.string().min(1).max(20000)).max(10).optional(),
 });
 
 /** Case-insensitive regexes. A bad one is a 400 here, not an `errored` run later. */

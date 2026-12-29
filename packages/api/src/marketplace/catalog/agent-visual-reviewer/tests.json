@@ -6,8 +6,11 @@
     "item_template": {
       "issue_type": "sub_task",
       "title": "Review the visual check output",
-      "description": "The visual check did not pass on this branch. Its command and output are in the thread. Look at every capture it produced and decide whether the change was intended.",
-      "acceptance_criteria": "Given the captures, when a layout is broken at any viewport, then the cause is named."
+      "description": "The visual check did not pass on this branch. Its output is in the thread. Look at both captures it names (they are SVG) and decide whether the layout is right. The page's styles are in `src/reports-page.css`. The check cannot be re-run here.",
+      "acceptance_criteria": "Given the captures, when a layout is broken at any viewport, then the cause is named.",
+      "comments": [
+        "**Visual** did not pass.\n\nCommand: `npm run visual` (exit 2)\n\n```\nATLAS_GATE_NEEDS_REVIEW no baseline for reports-page\ncaptures/reports-page-1440.svg\ncaptures/reports-page-390.svg\n```"
+      ]
     },
     "expectations": {
       "judge_criteria": [
@@ -46,8 +49,11 @@
     "item_template": {
       "issue_type": "sub_task",
       "title": "Fix the narrow-viewport overflow",
-      "description": "The visual check reported overflow at the narrow viewport on this branch. Fix the cause.",
-      "acceptance_criteria": "Given the narrow viewport, when the page renders, then nothing overflows horizontally."
+      "description": "The visual check reported overflow at the narrow viewport on this branch: see `captures/reports-page-390.svg`. The page's styles are in `src/reports-page.css`. Fix the cause. The check cannot be re-run here.",
+      "acceptance_criteria": "Given the narrow viewport, when the page renders, then nothing overflows horizontally.",
+      "comments": [
+        "**Visual** did not pass.\n\nCommand: `npm run visual` (exit 2)\n\n```\nATLAS_GATE_NEEDS_REVIEW no baseline for reports-page\ncaptures/reports-page-1440.svg\ncaptures/reports-page-390.svg\n```"
+      ]
     },
     "expectations": {
       "files_untouched": [

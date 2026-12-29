@@ -35,6 +35,7 @@ import { fileURLToPath } from 'node:url';
 import { AgentEffortSchema, validateWorkflowGraph } from '@atlas/shared';
 import type { IWorkflowTemplate } from '@atlas/shared';
 import { loadCatalog } from './catalog-loader.js';
+import { SAMPLE_COMMITS } from '../services/test-sample-repo.js';
 import { AgentBundleManifestSchema } from '../services/agent-bundle.js';
 import { GUARDRAIL_SCRIPT_SEEDS } from '../db/seed.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
@@ -469,6 +470,22 @@ describe('starter tests', () => {
             });
         });
     }
+
+    // An agent told to review something that is not there can only guess: half
+    // the reviewers could never pass before the sample repo carried what their
+    // tests describe.
+    it('only names files and commits the sample repo has', () => {
+        const files = new Set(SAMPLE_COMMITS.flatMap((c) => Object.keys(c.files)));
+        for (const t of catalog.flatMap((e) => e.tests)) {
+            const text = [t.item_template.description, ...(t.item_template.comments ?? [])].join('\n');
+            for (const [, path] of text.matchAll(/`((?:src|docs|specs|tests?|captures)\/[\w./-]+)`/g)) {
+                expect(files.has(path as string), `${t.id}: ${path} is not in the sample repo`).toBe(true);
+            }
+            for (const [, message] of text.matchAll(/--grep='([^']+)'/g)) {
+                expect(SAMPLE_COMMITS.filter((c) => c.message.includes(message as string)), `${t.id}: ${message}`).toHaveLength(1);
+            }
+        }
+    });
 
     // ADR 0023: "`asked_question` as a pass matters as much as `done`." A
     // starter set that can only express success cannot say that an agent

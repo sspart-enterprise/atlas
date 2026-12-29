@@ -154,6 +154,27 @@ describe('agentTestsService', () => {
     });
 
     describe('run', () => {
+        it('makes the sub-tasks, linked dev sub-task and comments a template describes', async () => {
+            const ac = 'Given a row, when it is exported, then it is in the CSV.';
+            mockDistinctSpawns();
+            const task = await makeTest({
+                item_template: { issue_type: 'task', title: 'Spec it', sub_tasks: [{ title: 'Export rows', acceptance_criteria: ac }], comments: ['the check failed'] },
+            });
+            const taskId = (await agentTestsService.run(task.id)).runs[0]!.item_id!;
+            expect(await testDb.selectFrom('items').select(['title', 'labels', 'is_test']).where('parent_id', '=', taskId).execute()).toEqual([
+                { title: 'Export rows', labels: ['dev', 'fullstack'], is_test: true },
+            ]);
+            expect(await testDb.selectFrom('comments').select('body').where('item_id', '=', taskId).execute()).toEqual([{ body: 'the check failed' }]);
+
+            const qa = await makeTest({
+                item_template: { issue_type: 'sub_task', title: '[QA] Plan it', tests_sub_task: { title: 'Export rows', acceptance_criteria: ac } },
+            });
+            const qaId = (await agentTestsService.run(qa.id)).runs[0]!.item_id!;
+            const link = await testDb.selectFrom('item_links').selectAll().where('from_id', '=', qaId).executeTakeFirstOrThrow();
+            expect(link.relation_type).toBe('tested_by');
+            expect(await testDb.selectFrom('items').select(['title', 'is_test']).where('id', '=', link.to_id).executeTakeFirst()).toEqual({ title: 'Export rows', is_test: true });
+        });
+
         it('materialises a Task from the template and dispatches the agent at it', async () => {
             const test = await makeTest();
             const batch = await agentTestsService.run(test.id);

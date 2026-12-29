@@ -68,6 +68,9 @@ export interface CatalogEntryStarterTest {
         description?: string;
         acceptance_criteria?: string;
         labels?: string[];
+        sub_tasks?: Array<{ title: string; acceptance_criteria: string }>;
+        tests_sub_task?: { title: string; acceptance_criteria: string };
+        comments?: string[];
     };
     expectations: Record<string, unknown>;
     /** Whether adopting it has to name a repo. */

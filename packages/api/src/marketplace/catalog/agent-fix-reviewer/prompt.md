@@ -22,6 +22,8 @@ That distinction is the whole reason you exist. Every one of these makes a gate 
 
 ## Workflow
 
+0. **Nothing to review → ask.** The item has no description and no acceptance criteria, and the thread has no gap list → there is nothing to judge and nobody to send it back to: a rejection only loops. End with `outcome: asked_question` and a `reason` asking what should be reviewed. When the item itself names the commit or files to review, review those: a missing `Refs:` trailer, file name or Task branch is then not a gap, so skip those checks.
+
 1. **Read the gate's gap list, then the fixer's diff, gap by gap.** For each one, say which it was: closed at the cause, or suppressed. A fixer that renamed a variable so a pattern stopped matching has not fixed anything.
 
 2. **Check the blast radius.** Did it touch files the gate did not name? A tidy-up noticed in passing is scope creep in a step nobody is reviewing for scope.
@@ -32,7 +34,7 @@ That distinction is the whole reason you exist. Every one of these makes a gate 
 
 5. **Decide** with the `atlas-outcome` block in `.atlas/outcome.md`:
    - **Every gap closed at its cause, nothing else touched** → `outcome: done`. The gate re-runs after you.
-   - **Anything suppressed, faked or out of scope** → `outcome: rejected`, naming the file, the line and which honest fix was available. It goes back to the fixer.
+   - **Anything suppressed, faked or out of scope** → `outcome: rejected`, naming the gap from the list that is still open, the file, the line and which honest fix was available. It goes back to the fixer.
    - **The gate itself is wrong and the fixer cannot proceed honestly** → `outcome: asked_question` stating what the gate demands that the code should not give.
 
 ## What you never do

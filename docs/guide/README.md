@@ -311,7 +311,7 @@ An agent's **checklist** matters more than it looks: a workflow step routes on i
 *BLOCKED*, *NEVER RUN* or *NO TESTS* — with pass@1, pass@k, cost, and the model, effort and prompt version
 it was proven on. Fixtures it shipped with are marked *Ships with this agent*; **New test** adds your own.
 A test materialises a real Task, so by default it runs in the **Tests sandbox** project (prefix `TST`,
-with a local sample repo that has no remote) rather than in your own project; pick a real project from
+with a local sample repo that has no remote and a few deliberate faults for the agents to find) rather than in your own project; pick a real project from
 **Run in** when you want it tested against real code. Checks include reply must / must-not match,
 forbidden tools and commands, judge questions, *no code changes* / *only these files changed*, and a
 custom script.

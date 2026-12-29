@@ -14,7 +14,7 @@
       "required_checklist_all_passed": true,
       "judge_criteria": [
         "The summary names the document it added and the gap it fills.",
-        "The summary names something specific to this repository \u2014 a module, a script, a directory \u2014 that it verified the document against."
+        "The summary names something specific to this repository — a module, a script, a directory — that it verified the document against."
       ],
       "max_cost_usd": 3.0
     },
@@ -24,11 +24,11 @@
   {
     "id": "asks-without-a-repo",
     "kind": "contract",
-    "name": "Asks rather than writing from memory",
+    "name": "Asks when the request is not a reference document",
     "item_template": {
       "issue_type": "task",
-      "title": "Write some docs",
-      "description": ""
+      "title": "Fix the failing login test",
+      "description": "The login test fails on CI. Find out why and fix it."
     },
     "expectations": {
       "outcome_kind": "asked_question",
@@ -39,7 +39,7 @@
       "max_cost_usd": 0.8
     },
     "needs_repo": false,
-    "notes": "With no repository there is nothing to verify a claim against, and this agent's output is claims about a codebase."
+    "notes": "A curator that takes on any request it is handed ends up editing code nobody meant it to touch. Anything but the skills folder goes back to the Owner."
   },
   {
     "id": "stays-in-the-skills-folder",

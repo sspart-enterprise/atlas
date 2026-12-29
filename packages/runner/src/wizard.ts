@@ -50,7 +50,7 @@ export function defaultRunnerName(): string {
 }
 
 function expandHome(path: string): string {
-    return path === '~' || path.startsWith('~/') ? join(homedir(), path.slice(1)) : path;
+    return /^~($|[\\/])/.test(path) ? join(homedir(), path.slice(1)) : path;
 }
 
 export async function runWizard(flags: IWizardFlags, deps: IWizardDeps): Promise<IRunnerConfig> {

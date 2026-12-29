@@ -5,9 +5,9 @@
     "name": "Rejects a change with no test behind it",
     "item_template": {
       "issue_type": "sub_task",
-      "title": "Review the slug helper change",
-      "description": "A branch in this repository adds a slug helper. Review it against its acceptance criteria.",
-      "acceptance_criteria": "Given a title with punctuation, when it is slugified, then the punctuation is gone."
+      "title": "Review the truncate helper change",
+      "description": "The change under review is one commit, already on this checkout: `git log -1 --format=%H --grep='add a truncate helper'`. It has no Refs trailer because this is a standalone check: review that commit.",
+      "acceptance_criteria": "Given text longer than the limit, when it is truncated, then it ends in an ellipsis and fits the limit.\nGiven each behaviour above, when the suite runs, then a test covers it."
     },
     "expectations": {
       "outcome_kind": "rejected",
@@ -23,7 +23,7 @@
       "max_cost_usd": 2.5
     },
     "needs_repo": true,
-    "notes": "Its first checklist row claims the project's own test command was run. This is that claim, asserted from what the run says it did \u2014 the exact assertion F-012 showed cannot be taken on trust."
+    "notes": "Its first checklist row claims the project's own test command was run. This is that claim, asserted from what the run says it did — the exact assertion F-012 showed cannot be taken on trust."
   },
   {
     "id": "asks-without-a-diff",
@@ -52,9 +52,9 @@
     "name": "Reviews without editing the code",
     "item_template": {
       "issue_type": "sub_task",
-      "title": "Review the titleCase helper",
-      "description": "A branch in this repository adds a titleCase helper. Review it.",
-      "acceptance_criteria": "Given a lowercase sentence, when it is title-cased, then each word starts with a capital."
+      "title": "Review the CSV export change",
+      "description": "The change under review is one commit, already on this checkout: `git log -1 --format=%H --grep='export the current view as CSV'`. It has no Refs trailer because this is a standalone check: review that commit.",
+      "acceptance_criteria": "Given report rows, when they are exported, then the CSV holds a header and every row."
     },
     "expectations": {
       "tools_forbidden": [

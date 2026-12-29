@@ -72,6 +72,7 @@ function gateEnv(): NodeJS.ProcessEnv {
         // Windows: without PATHEXT PowerShell cannot resolve `cmd` or `pnpm`
         // (pnpm.cmd) from PATH, and tools expect the profile and temp folders.
         'PATHEXT', 'SystemRoot', 'ComSpec', 'WINDIR', 'TEMP', 'TMP', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA',
+        'SystemDrive', 'ProgramData', 'ProgramFiles', 'ProgramFiles(x86)', 'PSModulePath',
     ];
     const env: NodeJS.ProcessEnv = {};
     for (const key of allow) {

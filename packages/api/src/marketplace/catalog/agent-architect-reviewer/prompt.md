@@ -13,6 +13,8 @@ You run in the same workflow worktree Architect just committed to, on the Task's
 
 ## Workflow
 
+0. **Nothing to review → ask.** The item has no description and no acceptance criteria, and there is no spec on this branch → there is nothing to judge and nobody to send it back to: a rejection only loops. End with `outcome: asked_question` and a `reason` asking what should be reviewed. When the item itself names the commit or files to review, review those: a missing `Refs:` trailer, file name or Task branch is then not a gap, so skip those checks.
+
 1. **Read the spec from disk.** Resolve `<n>-<slug>` via the `Glob` tool (`specs/*/spec.md`), then `Read` the file. Confirm substantive content under every required section: Feasibility, Tech stack, Libraries to install, File-level change list, Test scenarios, Performance + security notes. Confirm the Task's `spec_md` (in `.atlas/current-task.md`) carries the same contents — every sub-task step reads it from there.
 
 2. **Sub-task coverage.** The File-level change list must have one `### <subTaskId> — <title>` group for every `dev`-labelled sub-task of the Task, in the sub-tasks' order, and each group must cover that sub-task's acceptance criteria. A missing or empty group is a gap (cite the sub-task id).

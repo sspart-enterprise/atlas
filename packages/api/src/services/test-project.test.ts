@@ -1,12 +1,13 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 vi.mock('../routes/events.js', () => ({ broadcastSSE: vi.fn() }));
 
 import { ensureTestProject } from './test-project.js';
+import { SAMPLE_COMMITS } from './test-sample-repo.js';
 import { projectReposService } from './project-repos.js';
 import { closeTestDb, testDb, truncateAll } from '../../tests/_pg-db.js';
 import { insertProject } from '../../tests/_items.js';
@@ -47,7 +48,10 @@ describe('ensureTestProject', () => {
         const git = (...args: string[]) =>
             execFileSync('git', args, { cwd: join(root, 'atlas-test-sample'), encoding: 'utf8' }).trim();
         expect(git('rev-parse', '--abbrev-ref', 'HEAD')).toBe('main');
-        expect(git('log', '--oneline')).toMatch(/Sample project for agent tests/);
+        expect(git('log', '--reverse', '--format=%s').split('\n')).toEqual(SAMPLE_COMMITS.map((c) => c.message));
+        expect(git('status', '--porcelain')).toBe('');
+        // Coder's tests ask for these two; everything else the shipped tests name has to be there.
+        expect(git('ls-files', 'src').split('\n').map((f) => readFileSync(join(root, 'atlas-test-sample', f), 'utf8')).join()).not.toMatch(/slugify|titleCase/);
         expect(git('remote')).toBe('');
     });
 
@@ -77,6 +81,18 @@ describe('ensureTestProject', () => {
         expect(await ensureTestProject()).toBe(id);
         const [again] = await projectReposService.list(id);
         expect(again?.git_path).toBe(repo?.git_path);
+    });
+
+    it('adds the commits a sample repo from an older Atlas lacks, once, and keeps what is there', async () => {
+        await ensureTestProject();
+        const path = join(root, 'atlas-test-sample');
+        const git = (...args: string[]) => execFileSync('git', args, { cwd: path, encoding: 'utf8' }).trim();
+        git('reset', '-q', '--hard', git('rev-list', '--max-parents=0', 'HEAD'));
+        writeFileSync(join(path, 'mine.txt'), 'the Owner put this here');
+        await ensureTestProject();
+        await ensureTestProject();
+        expect(git('log', '--reverse', '--format=%s').split('\n')).toEqual(SAMPLE_COMMITS.map((c) => c.message));
+        expect(git('status', '--porcelain')).toBe('?? mine.txt');
     });
 
     it('gives up rather than guessing when every candidate prefix is taken', async () => {

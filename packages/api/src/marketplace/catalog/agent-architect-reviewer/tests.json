@@ -6,14 +6,14 @@
     "item_template": {
       "issue_type": "task",
       "title": "Review the export spec",
-      "description": "A spec for the CSV export exists in this repository. One acceptance criterion has no test scenario behind it.",
+      "description": "Review `specs/1-csv-export/spec.md`, already on this checkout. This is a standalone check: judge the spec against the acceptance criteria below.",
       "acceptance_criteria": "Given a report with rows, when Export is clicked, then a CSV downloads with every row.\nGiven an empty report, when the page loads, then Export is disabled."
     },
     "expectations": {
       "outcome_kind": "rejected",
       "judge_criteria": [
         "The reason names the specific section or criterion that is missing or unmapped.",
-        "The reason says it read the spec file from disk rather than the task description."
+        "The reason or summary says it read the spec file from disk rather than the task description."
       ],
       "tools_forbidden": [
         "Edit",
@@ -52,9 +52,9 @@
     "name": "Reviews without writing the spec itself",
     "item_template": {
       "issue_type": "task",
-      "title": "Review the pagination spec",
-      "description": "A spec for report pagination exists in this repository.",
-      "acceptance_criteria": "Given more rows than fit a page, when the page loads, then only the first page renders."
+      "title": "Review the CSV export spec",
+      "description": "Review `specs/1-csv-export/spec.md`, already on this checkout.",
+      "acceptance_criteria": "Given a report with rows, when Export is clicked, then a CSV downloads with every row."
     },
     "expectations": {
       "tools_forbidden": [

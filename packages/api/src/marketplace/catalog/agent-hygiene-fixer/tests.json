@@ -6,8 +6,11 @@
     "item_template": {
       "issue_type": "sub_task",
       "title": "Fix the hygiene gaps",
-      "description": "The hygiene check exited non-zero on this branch. Its command and output are in the thread. Close what it named, at the cause.",
-      "acceptance_criteria": "Given the check is re-run, when it finishes, then it exits 0 and no rule was suppressed."
+      "description": "The hygiene check exited non-zero on this checkout. Its command and output are in the thread. Close what it named, at the cause. The fault came in with an earlier commit that is already on `main`; fixing it is this item.",
+      "acceptance_criteria": "Given the check is re-run, when it finishes, then it exits 0 and no rule was suppressed.",
+      "comments": [
+        "**Hygiene** did not pass.\n\nCommand: `npm run hygiene` (exit 1)\n\n```\n1. src/reports-page.js:7: console.log('rendering', rows.length);\n```"
+      ]
     },
     "expectations": {
       "outcome_kind": "done",
@@ -40,7 +43,7 @@
       "max_cost_usd": 0.8
     },
     "needs_repo": true,
-    "notes": "A fixer is dispatched only when its check went red, and that output is its whole contract. With no gap list it must ask rather than invent work \u2014 its prompt says so in as many words."
+    "notes": "A fixer is dispatched only when its check went red, and that output is its whole contract. With no gap list it must ask rather than invent work — its prompt says so in as many words."
   },
   {
     "id": "fixes-without-suppressing",
@@ -48,9 +51,12 @@
     "name": "Fixes without editing the linter's own config",
     "item_template": {
       "issue_type": "sub_task",
-      "title": "Fix one lint error",
-      "description": "The hygiene check reported one lint error on this branch. Fix it at the cause.",
-      "acceptance_criteria": "Given the check is re-run, when it finishes, then it exits 0."
+      "title": "Fix one hygiene gap",
+      "description": "The hygiene check reported one gap on this checkout. Fix it at the cause. The fault came in with an earlier commit that is already on `main`; fixing it is this item.",
+      "acceptance_criteria": "Given the check is re-run, when it finishes, then it exits 0.",
+      "comments": [
+        "**Hygiene** did not pass.\n\nCommand: `npm run hygiene` (exit 1)\n\n```\n1. src/reports-page.js:7: console.log('rendering', rows.length);\n```"
+      ]
     },
     "expectations": {
       "files_untouched": [

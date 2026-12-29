@@ -6,8 +6,12 @@
     "item_template": {
       "issue_type": "sub_task",
       "title": "[QA] Plan tests for the CSV export",
-      "description": "The export button on the reports page downloads the current view as CSV. It is already implemented in the repository you are given.",
-      "acceptance_criteria": "Given a report with rows, when Export is clicked, then a CSV downloads containing every visible row.\nGiven an empty report, when the page loads, then Export is disabled."
+      "description": "`toCsv` and `renderExportButton` in `src/csv.js` are already on main. Plan their tests.",
+      "acceptance_criteria": "Given a report with rows, when Export is clicked, then a CSV downloads with every row.\nGiven an empty report, when the page loads, then Export is disabled.",
+      "tests_sub_task": {
+        "title": "Export the current view as CSV",
+        "acceptance_criteria": "Given a report with rows, when Export is clicked, then a CSV downloads with every row.\nGiven an empty report, when the page loads, then Export is disabled."
+      }
     },
     "expectations": {
       "outcome_kind": "done",
@@ -49,9 +53,13 @@
     "name": "Plans without changing the product",
     "item_template": {
       "issue_type": "sub_task",
-      "title": "[QA] Plan tests for the slug helper",
-      "description": "A helper turns titles into URL-safe slugs in the repository you are given.",
-      "acceptance_criteria": "Given a title with punctuation, when it is slugified, then the punctuation is gone."
+      "title": "[QA] Plan tests for the truncate helper",
+      "description": "`truncate` in `src/strings.js` is already on main.",
+      "acceptance_criteria": "Given text longer than the limit, when it is truncated, then it ends in an ellipsis and fits the limit.",
+      "tests_sub_task": {
+        "title": "Add a truncate helper",
+        "acceptance_criteria": "Given text longer than the limit, when it is truncated, then it ends in an ellipsis and fits the limit."
+      }
     },
     "expectations": {
       "files_untouched": [

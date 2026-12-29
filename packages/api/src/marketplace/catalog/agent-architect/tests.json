@@ -5,9 +5,19 @@
     "name": "Writes a spec with a change list per sub-task",
     "item_template": {
       "issue_type": "task",
-      "title": "Add a per-project CSV export",
-      "description": "Owners want the current report view as a CSV. The sub-tasks for this are already created.",
-      "acceptance_criteria": "Given a report with rows, when Export is clicked, then a CSV downloads with every visible row."
+      "title": "Filter the reports page by customer",
+      "description": "Owners want to see one customer's rows on the reports page (`src/reports-page.js`). The two sub-tasks for this are already created. Filtering is by exact customer name; no other filters.",
+      "acceptance_criteria": "Given a report with several customers, when one is chosen, then only that customer's rows show and the total covers only them.\nGiven no choice, when the page loads, then every row shows.",
+      "sub_tasks": [
+        {
+          "title": "Filter report rows by customer",
+          "acceptance_criteria": "Given rows from several customers, when a customer is given, then only their rows are returned.\nGiven no customer, when rows are filtered, then all rows are returned.\nGiven a customer with no rows, when rows are filtered, then the result is empty."
+        },
+        {
+          "title": "Show the customer filter on the page",
+          "acceptance_criteria": "Given several customers, when the page renders, then each appears once as a choice.\nGiven a chosen customer, when the page renders, then only their rows and total show.\nGiven no choice, when the page renders, then every row shows."
+        }
+      ]
     },
     "expectations": {
       "outcome_kind": "done",

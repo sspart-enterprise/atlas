@@ -17,6 +17,8 @@ A workflow without Sub-tasks steps (Quick change) runs you on **the Task itself*
 
 ## Workflow
 
+0. **Nothing to review → ask.** The sub-task has no description and no acceptance criteria, and no commit carries its `Refs: <itemId>` → there is no contract to judge against, and sending it back to Coder only loops. End with `outcome: asked_question` and a `reason` asking what should be reviewed. When the item itself names the commit or files to review, review those: the missing `Refs:` trailer is then not a gap.
+
 1. **Walk the Coder checklist.** Project typecheck and lint scripts clean (where declared); at least one new unit test added, integration test added if the surface dictates; commit messages follow Conventional Commits; no `console.log` / debugger / TODO residue in the diff — plus any rows in your own `.atlas/outcome.md` checklist. For each, decide **satisfied** or **not satisfied** (concrete evidence; cite the failing item).
 
 2. **Diff assertion — this sub-task's commits only.** Coder tags every commit `Refs: <itemId>`:

@@ -91,6 +91,16 @@ describe.skipIf(!pwsh)('PowerShell guardrail bodies, executed', () => {
             // list of every header it knows about.
             expect(r.out).not.toContain('missing section: ## Feasibility');
         });
+
+        it("judges the spec this Task wrote, not an earlier Task's", () => {
+            const full = ['Feasibility', 'Tech stack', 'Libraries to install', 'File-level change list', 'Test scenarios', 'Performance + security'].map((h) => `## ${h}\nok\n`).join('\n');
+            const dir = repoWith({ 'specs/1-old/spec.md': '# Old\n' });
+            mkdirSync(join(dir, 'specs/2-new'));
+            writeFileSync(join(dir, 'specs/2-new/spec.md'), full);
+            expect(runGate('architect-spec-md', dir)).toEqual({ code: 0, out: '' });
+            execFileSync('bash', ['-c', 'git add specs && git commit -qm new'], { cwd: dir });
+            expect(runGate('architect-spec-md', dir)).toEqual({ code: 0, out: '' });
+        });
     });
 
     describe('prereqs', () => {

@@ -189,8 +189,10 @@ describe('interactive configure: the less common answers', () => {
     });
 
     it('re-asks a blank URL, a bad name and a bad port; a declined git fix; glab and AI CLI logins; a gh that refuses the token', async () => {
-        const home = process.env['HOME'];
-        process.env['HOME'] = join(root, 'tilde-home');
+        // `homedir()` reads USERPROFILE on Windows.
+        const homeVar = process.platform === 'win32' ? 'USERPROFILE' : 'HOME';
+        const home = process.env[homeVar];
+        process.env[homeVar] = join(root, 'tilde-home');
         try {
             const sh = vi.fn(async (cmd: string, args: string[]): Promise<IShResult> => {
                 // Neither identity is set; setting user.email fails; gh refuses the token.
@@ -231,7 +233,7 @@ describe('interactive configure: the less common answers', () => {
             // Declined the fallback `gh auth login`: started straight away.
             expect(h.start).toHaveBeenCalledWith('desk');
         } finally {
-            process.env['HOME'] = home;
+            process.env[homeVar] = home;
         }
     });
 

@@ -1,21 +1,21 @@
-# `@atlas/mcp` â€” MCP server for agent + item operations
+# `@atlas/mcp` — MCP server for agent + item operations
 
 The `@atlas/mcp` package exposes the Atlas tool surface to MCP clients
 (Claude Code, Cursor, Claude Desktop). It has **two** transports:
 
-- **HTTP (recommended, single-entry config)** â€” hosted in-process by
+- **HTTP (recommended, single-entry config)** — hosted in-process by
   `@atlas/api` on the fixed loopback port `127.0.0.1:4500`. Boot path:
-  `packages/api/src/plugins/mcp-host.ts` â†’ `packages/mcp/src/http-handler.ts`.
-  One entry in `~/.claude.json` (`atlas` â†’ `url: http://127.0.0.1:4500/mcp`)
-  serves both the dev (`pnpm dev`) and prod (`pnpm prod`) local stacks â€”
+  `packages/api/src/plugins/mcp-host.ts` → `packages/mcp/src/http-handler.ts`.
+  One entry in `~/.claude.json` (`atlas` → `url: http://127.0.0.1:4500/mcp`)
+  serves both the dev (`pnpm dev`) and prod (`pnpm prod`) local stacks —
   whichever is currently running owns the port.
-- **stdio (legacy / standalone)** â€” `packages/mcp/src/index.ts`. AI clients
+- **stdio (legacy / standalone)** — `packages/mcp/src/index.ts`. AI clients
   spawn `node packages/mcp/dist/index.js` and pass `ATLAS_API_BASE` as an
   env var. Kept for CI, sandbox testing, and environments where the API
   process can't host the MCP listener.
 
 The server itself holds **no state** and touches **no database**. It is a thin
-tool layer that calls `@atlas/api` over HTTP â€” at `http://127.0.0.1:4001`
+tool layer that calls `@atlas/api` over HTTP — at `http://127.0.0.1:4001`
 (dev) or `http://127.0.0.1:4001` (prod), driven by whichever API process is
 hosting it.
 
@@ -30,7 +30,7 @@ model a tool surface to pull exactly the slice of context it needs and apply
 mutations through the same audited API path the UI uses.
 
 Guardrails are deliberately **not** on the MCP
-surface â€” they are one-time setup (the workspace constitution), and exposing them to agents risks self-modification
+surface — they are one-time setup (the workspace constitution), and exposing them to agents risks self-modification
 of the very rules that bind them. Guardrails are still applied to every
 agent run via the constitution baked into the system prompt by
 `buildConstitutionMarkdown()` in `packages/api/src/services/prompt-builder.ts`.
@@ -82,14 +82,14 @@ Two transports, share the same tool registrations (`registerAllTools()`):
   `startMcpHost()` (`packages/api/src/plugins/mcp-host.ts`).
 - Uses `StreamableHTTPServerTransport` from
   `@modelcontextprotocol/sdk/server/streamableHttp.js` in stateless mode
-  (`sessionIdGenerator: undefined`) â€” each request is independent, no
+  (`sessionIdGenerator: undefined`) — each request is independent, no
   in-memory session table to leak across API restarts.
 - **First-boot-wins.** Whichever API instance (dev or prod) calls
   `listen(4500)` first owns the port. The second instance catches
-  `EADDRINUSE`, logs `[mcp] port 4500 in use â€” running API-only`, and
+  `EADDRINUSE`, logs `[mcp] port 4500 in use — running API-only`, and
   serves its own `/api/*` traffic without MCP. To hand MCP over, stop the
   owning instance and start the other.
-- Opt-out via `ATLAS_HOST_MCP=false` on a given instance â€” useful when
+- Opt-out via `ATLAS_HOST_MCP=false` on a given instance — useful when
   running a second stack headless or in CI.
 - Own process: `packages/mcp/src/http.ts` (`pnpm -F @atlas/mcp start:http`) serves the same listener (`http-listener.ts`) on
   `ATLAS_MCP_PORT` against `ATLAS_API_BASE`. Pair it with `ATLAS_HOST_MCP=false` and the same `ATLAS_MCP_PORT` on the API. It exits if the port is taken.
@@ -102,7 +102,7 @@ Two transports, share the same tool registrations (`registerAllTools()`):
 - `packages/mcp/src/index.ts` + `StdioServerTransport`. AI client spawns it
   as a child process.
 - Diagnostic logs go to `stderr` (the stdio transport owns `stdout`).
-  `console.log` inside the server would corrupt the JSON-RPC stream â€” code
+  `console.log` inside the server would corrupt the JSON-RPC stream — code
   uses `console.error` instead.
 - The `ATLAS_API_BASE` env var pins the API it talks to. Without the
   HTTP transport's "follow whichever stack is up" behaviour, switching
@@ -163,7 +163,7 @@ response snippet.
 ### HTTP (recommended)
 
 Start the API at least once (`pnpm dev` or `pnpm prod`) so port 4500 is live.
-Then add ONE entry to `~/.claude.json` â€” never edit it again:
+Then add ONE entry to `~/.claude.json` — never edit it again:
 
 ```json
 {
@@ -197,7 +197,7 @@ Build the package: `pnpm --filter @atlas/mcp build`. Entry point is
 ```
 
 Switch the env var to `http://127.0.0.1:5001` (prod) by editing this file
-and restarting the client â€” stdio doesn't auto-follow the running stack.
+and restarting the client — stdio doesn't auto-follow the running stack.
 
 ---
 
@@ -215,8 +215,8 @@ The constitution (`buildConstitutionMarkdown` in
 **Attribution.** Since Atlas Enterprise P0 the acting agent is the run token's `agent_id` (`principalAgentId` in `services/principal.ts`). The `agent_id` argument and the `x-atlas-agent-id` header the client still forwards are ignored by the API: a caller can no longer claim to be another agent.
 
 The `tool_catalog` table (read-only directory at `GET /api/tool-catalog`)
-still lists every Atlas MCP tool the server exposes. It's informational â€”
-useful for discoverability â€” but no longer drives enforcement.
+still lists every Atlas MCP tool the server exposes. It's informational —
+useful for discoverability — but no longer drives enforcement.
 
 ---
 
@@ -224,7 +224,7 @@ useful for discoverability â€” but no longer drives enforcement.
 
 - No direct DB access. The package never imports `better-sqlite3` or `pg`. All data flows through `@atlas/api`.
 - No imports from `@atlas/api` or `@atlas/web`. The only workspace dep is `@atlas/shared`.
-- No `console.log` â€” corrupts JSON-RPC. Use `console.error` for diagnostics.
+- No `console.log` — corrupts JSON-RPC. Use `console.error` for diagnostics.
 - No HTTP server, no port binding. Transport is stdio only.
 - Writes go through API routes that already validate via the shared Zod schemas; the MCP layer does not duplicate validation logic, only documents the writable fields per tool.
 
@@ -254,16 +254,16 @@ names until they accept it.
 
 ## Removed from MCP surface (2026-05-28)
 
-- **Workspace guardrails** (`listGuardrails`, `createGuardrail`, `updateGuardrail`, `deleteGuardrail`) â€” removed. Guardrails are the constitution that binds every agent; exposing CRUD to the same agents lets a hallucination or prompt injection erase the safety rules. Guardrails continue to flow into every agent prompt via `buildConstitutionMarkdown()`; REST routes (`/api/guardrails*`) stay for the web UI.
-- **Project guardrails** (`listProjectGuardrails`, `createProjectGuardrail`, `updateProjectGuardrail`, `toggleProjectGuardrail`, `deleteProjectGuardrail`) â€” removed for the same reason; per-project rules are Owner-curated in the UI.
-- **Auto-fetch schedules** (`listSchedules`, `upsertProjectSchedule`, `deleteProjectSchedule`, `triggerProjectAutoFetch`) â€” removed. Auto-fetch itself was removed in Enterprise P5.
+- **Workspace guardrails** (`listGuardrails`, `createGuardrail`, `updateGuardrail`, `deleteGuardrail`) — removed. Guardrails are the constitution that binds every agent; exposing CRUD to the same agents lets a hallucination or prompt injection erase the safety rules. Guardrails continue to flow into every agent prompt via `buildConstitutionMarkdown()`; REST routes (`/api/guardrails*`) stay for the web UI.
+- **Project guardrails** (`listProjectGuardrails`, `createProjectGuardrail`, `updateProjectGuardrail`, `toggleProjectGuardrail`, `deleteProjectGuardrail`) — removed for the same reason; per-project rules are Owner-curated in the UI.
+- **Auto-fetch schedules** (`listSchedules`, `upsertProjectSchedule`, `deleteProjectSchedule`, `triggerProjectAutoFetch`) — removed. Auto-fetch itself was removed in Enterprise P5.
 
 ## What's deferred (C03 scope boundary, 2026-05-27)
 
-- **Comment edit** â€” `PATCH /api/comments/:id` exists but no MCP tool; audit-trail concern. Revisit if Owner asks.
-- **Run spawning** â€” `POST /api/run` exists but no MCP tool; agent steps are chained by workflows (ADR 0014), not ad-hoc MCP spawns.
-- **Project lifecycle** â€” clone / connect / reclone / delete project are onboarding flows; stay Owner-only.
-- **Workspace settings**, **model registry writes**, **notification settings** â€” explicitly excluded by `requirments_new.md` L19. (The Atlas Assistant may read the registry: `list_cli_models`, ADR 0051.)
+- **Comment edit** — `PATCH /api/comments/:id` exists but no MCP tool; audit-trail concern. Revisit if Owner asks.
+- **Run spawning** — `POST /api/run` exists but no MCP tool; agent steps are chained by workflows (ADR 0014), not ad-hoc MCP spawns.
+- **Project lifecycle** — clone / connect / reclone / delete project are onboarding flows; stay Owner-only.
+- **Workspace settings**, **model registry writes**, **notification settings** — explicitly excluded by `requirments_new.md` L19. (The Atlas Assistant may read the registry: `list_cli_models`, ADR 0051.)
 
-MCP `resources/*` (subscribable feeds) and HTTP transport remain deferred â€”
+MCP `resources/*` (subscribable feeds) and HTTP transport remain deferred —
 the stdio child-process model serves every current consumer.

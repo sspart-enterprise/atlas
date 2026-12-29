@@ -41,7 +41,7 @@ A test that passes only on a clean machine is a failing test: U5 must pass with 
 
 | # | Check | Command | Pass when |
 |---|---|---|---|
-| E1 | Full suite, every project (chromium, mobile, iPad) | `pnpm e2e` | 0 failed, 0 flaky; the only skips are environment-gated (`E2E_LIVE`, `PERF`, `FORENSIC`, `GUIDE`, `FUNCTIONAL`, `STATE_TRANSITIONS`, visual off Linux, Windows-only) |
+| E1 | Full suite, every project (chromium, mobile, iPad) | `pnpm e2e` | 0 failed, 0 flaky; the only skips are environment-gated (`E2E_LIVE`, `PERF`, `FORENSIC`, `GUIDE`, `FUNCTIONAL`, `STATE_TRANSITIONS`, Windows-only) |
 | E2 | No data-dependent skips | `grep -rn "test.skip(\|test.fixme(" e2e` | every hit is an environment gate, none says "no seeded …" |
 | E3 | Real runner process | `pnpm -F @atlas/api test:runner-e2e` | the real `atlas-runner` CLI runs a Delivery Task, terminal and merge end to end, a Bitbucket Cloud Task in runner mode (runner pushes, server opens the PR), a Gemini Task ending in a PR (plus its terminal and a not-logged-in step), and a GitLab Task through the runner's `glab` (the PR body carries the run receipt; a runner is sent only the secrets its setup script references); and (`two-replicas.e2e.ts`, same command) two API replicas behind one front share SSE, the minute tick and a runner, a Task survives killing the replica that drove it, and an audit event reaches its webhook after the replica delivering it is killed (at least once, in per-sink order) |
 | E4 | On-prem lifecycle | `scripts/docker-drill.sh` | clean install, upgrade over the same volumes (applies every new migration), backup → destroy → restore, restart, two replicas behind Caddy (`deploy/docker-compose.ha.yml`: both serve, one setup token, killing one keeps the session and writes working, its row is claimed, a graceful stop returns no non-200), container hygiene, the trial stack, and the shared-runner image (`runner`: builds `deploy/runner`, every pinned CLI (incl. `glab`) and `gh` answer `--version`) |
@@ -176,7 +176,7 @@ The customer runs these as [`docs/guide/pilot-checklist.md`](../docs/guide/pilot
 - Real Claude / Copilot / Codex / Gemini / OpenCode CLIs and their billing (every test uses fakes on purpose; Codex's and Gemini's event formats are also unverified against a live run, see section 6 and pilot P11).
 - A real Linear workspace — the client was written from Linear's documented schema (pilot P10).
 - A real SAML IdP and SCIM client (Okta, Entra ID) — mocked by `_mock-saml.ts` and `_scim-requests.ts`.
-- Windows PowerShell 5.1 setup scripts, and `scripts/bootstrap.ps1`.
+- A whole Task on a Windows runner, and `scripts/bootstrap.ps1`. CI runs the runner's own tests on Windows (setup scripts, checks, git, terminal, PowerShell script bodies).
 - Load: runner latency over a real WAN and corporate proxies, a managed Postgres's NOTIFY and connection limits, and the customer's real Task mix — in-house numbers are in section 8.
 - Real CLI login checks on each OS (Task 3's spike covers one machine, and was deferred to pilot P12): `LOGIN_CHECKS` holds only `claude: ['auth','status']` (verified on Claude Code 2.1, one machine), so the other AI CLIs read "Login not checked".
 - A customer's own runner machine with its toolchain and proxy in the env file (pilot P12).
