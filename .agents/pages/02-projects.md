@@ -42,7 +42,7 @@ List all projects with cards or table view; create new ones (name + key + descri
 - **MuiPagination** — `showFirstButton` / `showLastButton`, rounded shape, primary color. Drives `page` state.
 - Both controls hydrate the `useProjectsPaged({ page, limit })` query — the visible card grid is page-local; the totals strip (`{totalProjects} projects · …`) reads the server total.
 
-**Empty state (`ProjectsEmptyState`)** — "No projects yet." / "A project holds your Tasks and the repos they work on. Create one, then add its repos — Atlas clones each into your workspace folder in the background." Action card "Add your first project" / "Give it a name and a 3-letter issue key. You'll add its repos next." + **New Project**. While no credential exists: "Cloning a private repo? Add a credential in Settings → Credentials before you add the repo. …" (a real `RouterLink`).
+**Empty state (`ProjectsEmptyState`)** — "No projects yet." / "A project holds your Tasks and the repos they work on. Create one, then add its repos — Atlas clones each into your workspace folder in the background." Action card "Add your first project" / "Give it a name and a 3-letter issue key. You'll add its repos next." + **New Project**. While no credential exists: "Cloning a private repo? Add a credential in Admin → Service credentials before you add the repo. …" (a real `RouterLink`).
 
 **Mobile FAB (`PageFab`)** — replaces the header "+ New Project" button below the MUI `md` breakpoint; positioned above the bottom nav and opens `NewProjectModal` on tap.
 

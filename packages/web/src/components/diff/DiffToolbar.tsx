@@ -44,12 +44,15 @@ export function DiffToolbar({
                 </Box>
             </SspartText>
 
-            <SspartSwitch
-                size='small'
-                label="Wrap"
-                aria-label="Wrap long lines"
-                checked={wrap}
-                onChange={onWrapChange} />
+            {/* The switch's label pulls it 11px to the left, over the counts. */}
+            <Box sx={{ pl: 1.5 }}>
+                <SspartSwitch
+                    size='small'
+                    label="Wrap"
+                    aria-label="Wrap long lines"
+                    checked={wrap}
+                    onChange={onWrapChange} />
+            </Box>
 
             <SspartSegmented
                 label='Diff layout'

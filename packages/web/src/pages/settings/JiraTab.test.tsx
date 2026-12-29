@@ -131,6 +131,23 @@ describe('JiraTab', () => {
         expect(screen.getByText('Import')).toBeInTheDocument();
     });
 
+    it.each([
+        [true, 1],
+        [false, 0],
+    ])('offers Connections only when an admin set up the OAuth app (%s)', async (configured, count) => {
+        mount();
+        let asked = false;
+        server.use(
+            http.get(`${apiBase}/me/connections`, () => {
+                asked = true;
+                return HttpResponse.json([{ provider: 'atlassian', connected: false, configured }]);
+            })
+        );
+        await screen.findByDisplayValue('https://acme.atlassian.net');
+        await waitFor(() => expect(asked).toBe(true));
+        await waitFor(() => expect(screen.queryAllByText(/Connect Atlassian with one click/)).toHaveLength(count));
+    });
+
     it('says so when an email change clears the stored token', async () => {
         mount();
         server.use(

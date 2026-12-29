@@ -146,6 +146,14 @@ describe('TerminalStandalone', () => {
         expect(await screen.findByText('cred-deleted')).toBeInTheDocument();
     });
 
+    it('says "1 session", and keeps the leading slash of a folder at the front', async () => {
+        server.use(stubSessions([makeStandaloneSession({ id: 'a' })]));
+        const { container } = renderWithProviders(<TerminalStandalone />);
+        expect(await screen.findByText(/^1 session ·/)).toBeInTheDocument();
+        // Inside `direction: rtl` only an isolated LTR run keeps `/a/b` from drawing as `a/b/`.
+        expect(container.querySelector('bdi[dir="ltr"]')).toHaveTextContent(/^\/|^[A-Z]:/);
+    });
+
     it('summarises counts and spend across statuses', async () => {
         server.use(
             stubSessions([

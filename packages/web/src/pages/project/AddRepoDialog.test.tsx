@@ -125,11 +125,11 @@ describe('AddRepoDialog', () => {
         expect(body).toMatchObject({ mode: 'link', repo_url: 'https://github.com/ada/engine.git', credential_id: 'cred-1' });
     });
 
-    it('names the credential picker and makes "manage in Settings" a real button', async () => {
+    it('names the credential picker and makes "manage in Admin" a real button', async () => {
         const onClose = await renderDialog();
         await screen.findByText(/My PAT/);
         expect(screen.getByRole('combobox', { name: 'Git credential' })).toBeInTheDocument();
-        const manage = screen.getByRole('button', { name: 'manage in Settings' });
+        const manage = screen.getByRole('button', { name: 'manage in Admin' });
         expect(manage.tagName).toBe('BUTTON');
         fireEvent.click(manage);
         expect(onClose).toHaveBeenCalled();

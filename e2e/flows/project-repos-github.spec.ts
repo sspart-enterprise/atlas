@@ -185,8 +185,8 @@ test.describe('Add repo, clone', () => {
         await expect(dialog.getByRole('combobox', { name: 'Git credential' })).toContainText(/GitHub · /);
         const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
         expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html.slice(0, 100)).join(' | ')}`)).toEqual([]);
-        // "manage in Settings" is a real control: Tab reaches it, Enter follows it.
-        const manage = dialog.getByRole('button', { name: 'manage in Settings' });
+        // "manage in Admin" is a real control: Tab reaches it, Enter follows it.
+        const manage = dialog.getByRole('button', { name: 'manage in Admin' });
         await manage.focus();
         await expect(manage).toBeFocused();
         await page.keyboard.press('Enter');
@@ -295,7 +295,7 @@ test.describe('Add repo, connect an existing folder', () => {
 });
 
 test.describe('Repo row', () => {
-    test('Edit: Cancel and Escape discard; the branch is saved unchecked; manage in Settings leaves for Credentials', async ({ page, request }) => {
+    test('Edit: Cancel and Escape discard; the branch is saved unchecked; manage in Admin leaves for Credentials', async ({ page, request }) => {
         const patches: string[] = [];
         page.on('request', (r) => {
             if (r.method() === 'PATCH' && r.url().includes(`/api/projects/${projectId}/repos/`)) patches.push(r.postData() ?? '');
@@ -332,7 +332,7 @@ test.describe('Repo row', () => {
         await page.reload();
         await menu(page, 'base', /^Edit$/);
         dialog = page.getByRole('dialog', { name: 'Edit base' });
-        await dialog.getByRole('button', { name: 'manage in Settings' }).click();
+        await dialog.getByRole('button', { name: 'manage in Admin' }).click();
         await expect(page).toHaveURL(/\/admin\/credentials$/);
         await expect(dialog).toHaveCount(0);
     });

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import { WORKFLOW_TRIGGERS, type WorkflowInputKind, type WorkflowTrigger } from '@atlas/shared';
@@ -41,8 +41,14 @@ interface OptionCardProps {
 }
 
 function OptionCard({ title, description, meta, selected, onClick, children }: OptionCardProps) {
+    const ref = useRef<HTMLDivElement>(null);
+    // A template picked in the marketplace can sit below the fold of the dialog.
+    useEffect(() => {
+        if (selected) ref.current?.scrollIntoView?.({ block: 'nearest' });
+    }, [selected]);
     return (
         <Box
+            ref={ref}
             role="radio"
             aria-checked={selected}
             aria-label={title}

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
-import { closeSync, existsSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, chmodSync, closeSync, constants, existsSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { homedir, release, tmpdir } from 'node:os';
 import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { spawn as ptySpawn, type IPty } from 'node-pty';
@@ -45,6 +46,25 @@ function onPath(bin: string): boolean {
     const exts = process.platform === 'win32' ? ['', ...(process.env['PATHEXT'] ?? '.EXE;.CMD;.BAT').split(';')] : [''];
     // The env file may put the CLI's folder on PATH.
     return (withJobEnv(process.env)['PATH'] ?? '').split(delimiter).some((dir) => dir && exts.some((ext) => existsSync(join(dir, bin + ext))));
+}
+
+/**
+ * npm unpacks node-pty's macOS `spawn-helper` without its execute bit, and every
+ * PTY then dies with "posix_spawnp failed." Done here, not in a postinstall:
+ * npm skips install scripts that were not allowed.
+ */
+export function restoreSpawnHelper(ptyDir = dirname(createRequire(import.meta.url).resolve('node-pty/package.json'))): void {
+    const helper = join(ptyDir, 'prebuilds', `${process.platform}-${process.arch}`, 'spawn-helper');
+    if (!existsSync(helper)) return;
+    try {
+        accessSync(helper, constants.X_OK);
+    } catch {
+        try {
+            chmodSync(helper, 0o755);
+        } catch {
+            throw new Error(`${helper} is not executable. Run: sudo chmod +x "${helper}"`);
+        }
+    }
 }
 
 function encodeClaudeProjectDir(absPath: string): string {
@@ -263,6 +283,7 @@ export function createTerminalHost(ctx: ITerminalContext): ITerminalHost {
         let pty: IPty;
         try {
             if (!onPath(bin)) throw new Error(`ENOENT: ${bin}`);
+            restoreSpawnHelper();
             const spec = windowsSpawn(bin, args);
             pty = ptySpawn(spec.binary, spec.args, {
                 name: 'xterm-256color',

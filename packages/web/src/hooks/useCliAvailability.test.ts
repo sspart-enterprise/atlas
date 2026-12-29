@@ -23,7 +23,7 @@ describe('useMissingCli', () => {
         expect(result.current?.missing.binary).toBe('copilot');
         expect(result.current?.alternative).toBe('claude');
         expect(cliUnavailableMessage(result.current!, { beforeInstall: true })).toBe(
-            'copilot is not installed on this machine — runs will fail until it is, or switch the agent to claude after installing.',
+            'No connected machine has copilot installed — runs will fail until one does, or switch the agent to claude after installing.',
         );
     });
 

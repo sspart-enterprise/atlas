@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
+import { font } from '@sspart/core/tokens';
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import { RunnerLabelsSchema, WORKFLOW_INPUT_KINDS, type IProject, type IWorkflow } from '@atlas/shared';
@@ -154,7 +155,7 @@ export function StartInspector({ workflow: wf, projects, onChange }: Props) {
             {wf.use_worktree && wf.input_kind !== 'none' && (
                 <SspartText variant='caption' tone='secondary' as='p'>
                     Starting a run checks out one worktree per repo on branch{' '}
-                    <Box component="span" sx={{ fontFamily: 'mono' }}>
+                    <Box component="span" sx={{ fontFamily: font.mono }}>
                         &lt;prefix&gt;/wf/&lt;item&gt;
                     </Box>
                     , shared by every step. Turn it off, or change what happens to it, on the{' '}

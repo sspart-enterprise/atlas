@@ -72,7 +72,7 @@ export function InfoRow({ label, children, onClick, clickable = false }: InfoRow
         flexDirection: { xs: 'column', md: 'row' },
         justifyContent: { xs: 'flex-start', md: 'space-between' },
         alignItems: { xs: 'flex-start', md: 'center' },
-        gap: { xs: 0.25, md: 0 },
+        gap: { xs: 0.25, md: 1 },
         py: 0.75,
         borderTop: `1px solid ${COLOR.border.base}`,
         '&:first-of-type': { borderTop: 0, pt: 0 },

@@ -48,6 +48,13 @@ describe('security headers', () => {
         await app.close();
     });
 
+    it('reports the release in /api/health', async () => {
+        const app = await buildApp({ logger: false });
+        const { version } = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8')) as { version: string };
+        expect((await app.inject({ method: 'GET', url: '/api/health' })).json()).toMatchObject({ version });
+        await app.close();
+    });
+
     it("admits index.html's inline theme script by hash, in the API's CSP and in the web Caddyfile", () => {
         const hashes = inlineScriptHashes(join(repo, 'packages/web'));
         expect(hashes).toHaveLength(1);

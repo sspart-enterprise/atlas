@@ -40,5 +40,5 @@ export function cliUnavailableMessage(
     const switchHint = alternative
         ? `, or switch the agent to ${alternative}${opts.beforeInstall ? ' after installing' : ''}`
         : '';
-    return `${missing.binary} is not installed on this machine — runs will fail until it is${switchHint}.`;
+    return `No connected machine has ${missing.binary} installed — runs will fail until one does${switchHint}.`;
 }

@@ -30,6 +30,8 @@ const RUN_STATUS_LABEL: Record<RunStatus, string> = {
     setup_failed: 'Setup failed',
 };
 
+const WIDE = '@container (min-width: 700px)';
+
 function RunRow({
     run,
     agent,
@@ -42,18 +44,12 @@ function RunRow({
         <Box
             sx={{
                 display: 'grid',
-                // The 5-column table needs ~700px of fixed width (columns +
-                // gaps). On an iPad that doesn't fit once the sidebar + page
-                // padding are subtracted, so the `1fr` issue cell collapses to
-                // 0 — the MON-N id (flexShrink: 0) survives but the title
-                // (minWidth: 0) shrinks to nothing. Hold the table back to
-                // `lg`; below that, stack one-per-row so the full code + title
-                // always render. `minmax` also floors the title track so it can
-                // never collapse to 0 even in the table.
-                gridTemplateColumns: {
-                    xs: '1fr',
-                    lg: '200px minmax(160px, 1fr) 220px 80px 110px',
-                },
+                // The 5-column table needs 690px. The sidebar and the project
+                // rail take a share of the window that changes with it, so the
+                // card's own width decides (not a breakpoint): narrower than
+                // that, one per row, and nothing is cut off.
+                gridTemplateColumns: '1fr',
+                [WIDE]: { gridTemplateColumns: '170px minmax(140px, 1fr) 160px 64px 84px' },
                 gap: 1.5,
                 alignItems: 'center',
                 py: 1.25,
@@ -154,7 +150,8 @@ function RunRow({
                 mono
                 as='p'
                 sx={{
-                    display: { xs: 'none', lg: 'block' }
+                    display: 'none',
+                    [WIDE]: { display: 'block' }
                 }}>
                 {formatCostUsd(run.total_cost_usd)}
             </SspartText>
@@ -166,7 +163,7 @@ function RunRow({
                 mono
                 as='p'
                 sx={{
-                    textAlign: { xs: 'left', lg: 'right' }
+                    [WIDE]: { textAlign: 'right' }
                 }}>
                 {relativeTime(run.completed_at ?? run.started_at ?? run.created_at)}
             </SspartText>
@@ -237,6 +234,7 @@ export function HistoryTabContent({ projectId }: Props) {
                 border: `1px solid ${COLOR.border.base}`,
                 borderRadius: '12px',
                 overflow: 'hidden',
+                containerType: 'inline-size',
             }}
         >
             <Box

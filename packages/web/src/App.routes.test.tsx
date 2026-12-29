@@ -6,7 +6,7 @@
  * export name in `lazyNamed(..., 'X')` renders nothing), not the pages.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from './test-setup.js';
 import { makeUser } from './test-utils/factories.js';
@@ -172,6 +172,21 @@ describe('App routes', () => {
         // Every admin page sits in the hub, beside its section list.
         go('/admin/teams');
         expect(await screen.findByRole('tab', { name: 'Teams', selected: true })).toBeInTheDocument();
+    });
+
+    it('keeps the Admin tabs, and the focus on them, from one section to the next', async () => {
+        render(
+            <AtlasTheme>
+                <App />
+            </AtlasTheme>
+        );
+        expect(await screen.findByText('page:Dashboard')).toBeInTheDocument();
+        go('/admin/org');
+        const users = await screen.findByRole('tab', { name: 'Users' });
+        act(() => users.focus());
+        go('/admin/users');
+        await waitFor(() => expect(users).toHaveAttribute('aria-selected', 'true'));
+        expect(users).toHaveFocus();
     });
 
     it('gives an org member Not found on every Admin route, before the page mounts', async () => {

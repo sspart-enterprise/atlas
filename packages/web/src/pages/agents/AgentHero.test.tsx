@@ -474,7 +474,7 @@ describe('AgentHero', () => {
         );
         expect(
             await screen.findByText(
-                'copilot is not installed on this machine — runs will fail until it is, or switch the agent to claude.'
+                'No connected machine has copilot installed — runs will fail until one does, or switch the agent to claude.'
             )
         ).toBeInTheDocument();
     });

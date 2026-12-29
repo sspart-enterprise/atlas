@@ -41,6 +41,22 @@ async function pickProject() {
 }
 
 describe('NewWorkflowDialog', () => {
+    it('scrolls to the template the marketplace picked', async () => {
+        const seen: Array<string | null> = [];
+        const original = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = function (this: Element) {
+            seen.push(this.getAttribute('aria-label'));
+        };
+        try {
+            const picked = makeTemplates()[0]!;
+            mount(picked.id);
+            await screen.findByRole('radio', { name: picked.name, checked: true });
+            expect(seen).toContain(picked.name);
+        } finally {
+            Element.prototype.scrollIntoView = original;
+        }
+    });
+
     it('creates a blank loop workflow with the repo input kind and a manual trigger', async () => {
         let body: unknown = null;
         server.use(

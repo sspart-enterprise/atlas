@@ -77,7 +77,7 @@ export function TerminalStandalone() {
                 title="Standalone"
                 subtitle={
                     <>
-                        {sessions.length} sessions · {counts.active} active · {counts.paused} paused
+                        {sessions.length} {sessions.length === 1 ? 'session' : 'sessions'} · {counts.active} active · {counts.paused} paused
                         · {formatCostUsd(counts.spend)} spent
                     </>
                 }
@@ -229,7 +229,8 @@ function StandaloneSessionCard({ session, credentialLabel, onOpen }: StandaloneS
                                 sx={{
                                     direction: 'rtl'
                                 }}>
-                                {folder}
+                                {/* An isolated LTR run, or bidi draws the leading `/` at the end. */}
+                                <bdi dir="ltr">{folder}</bdi>
                             </SspartText>
                         </SspartTooltip>
                         <SspartText

@@ -240,7 +240,7 @@ export function AdminAudit() {
                                 header: 'Detail',
                                 mono: true,
                                 render: (e) => (
-                                    <Box sx={{ wordBreak: 'break-all' }}>
+                                    <Box sx={{ wordBreak: 'break-all', minWidth: 240 }}>
                                         {Object.keys(e.detail).length > 0 ? JSON.stringify(e.detail) : ''}
                                     </Box>
                                 ),

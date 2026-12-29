@@ -635,7 +635,7 @@ describe('OverviewTabContent', () => {
         );
         expect(screen.queryByText(/not in registry/)).not.toBeInTheDocument();
         expect(
-            await screen.findByText(/copilot is not installed on this machine/)
+            await screen.findByText(/No connected machine has copilot installed/)
         ).toBeInTheDocument();
     });
 });
