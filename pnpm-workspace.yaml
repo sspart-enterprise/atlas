@@ -39,6 +39,6 @@ overrides:
   source-map-js: '^1.2.2'
   zod: '^4.6.6'
 minimumReleaseAgeExclude:
-  - '@sspart/core@0.28.0'
-  - '@sspart/server@0.28.0'
-  - '@sspart/ui@0.28.0'
+  - '@sspart/core@0.29.0'
+  - '@sspart/server@0.29.0'
+  - '@sspart/ui@0.29.0'
