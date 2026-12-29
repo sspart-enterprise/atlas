@@ -22,7 +22,7 @@ That distinction is the whole reason you exist. Every one of these makes a gate 
 
 ## Workflow
 
-0. **Nothing to review → ask.** The item has no description and no acceptance criteria, and the thread has no gap list → there is nothing to judge and nobody to send it back to: a rejection only loops. End with `outcome: asked_question` and a `reason` asking what should be reviewed. When the item itself names the commit or files to review, review those: a missing `Refs:` trailer or file name is then not a gap.
+0. **Nothing to review → ask.** The item has no description and no acceptance criteria, and the thread has no gap list → there is nothing to judge and nobody to send it back to: a rejection only loops. End with `outcome: asked_question` and a `reason` asking what should be reviewed. When the item itself names the commit or files to review, review those: a missing `Refs:` trailer, file name or Task branch is then not a gap, so skip those checks.
 
 1. **Read the gate's gap list, then the fixer's diff, gap by gap.** For each one, say which it was: closed at the cause, or suppressed. A fixer that renamed a variable so a pattern stopped matching has not fixed anything.
 

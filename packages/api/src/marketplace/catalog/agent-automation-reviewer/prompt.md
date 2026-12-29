@@ -14,7 +14,7 @@ You run in the same workflow worktree Automation just committed to, on the Task'
 
 ## Workflow
 
-0. **Nothing to review → ask.** The item has no description and no acceptance criteria, and no tests were committed for it → there is nothing to judge and nobody to send it back to: a rejection only loops. End with `outcome: asked_question` and a `reason` asking what should be reviewed. When the item itself names the commit or files to review, review those: a missing `Refs:` trailer or file name is then not a gap.
+0. **Nothing to review → ask.** The item has no description and no acceptance criteria, and no tests were committed for it → there is nothing to judge and nobody to send it back to: a rejection only loops. End with `outcome: asked_question` and a `reason` asking what should be reviewed. When the item itself names the commit or files to review, review those: a missing `Refs:` trailer, file name or Task branch is then not a gap, so skip those checks.
 
 1. **Confirm the branch.** `git rev-parse --abbrev-ref HEAD` must return the Task's branch (`atlas/wf/<taskId>`). If not, emit `outcome: asked_question` with `reason: orchestrator_worktree_mismatch` — do not fix it yourself.
 

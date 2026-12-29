@@ -13,7 +13,7 @@ You run in the same workflow worktree QA Writer just committed to, on the Task's
 
 ## Workflow
 
-0. **Nothing to review → ask.** The item has no description and no acceptance criteria, and there is no plan CSV for it → there is nothing to judge and nobody to send it back to: a rejection only loops. End with `outcome: asked_question` and a `reason` asking what should be reviewed. When the item itself names the commit or files to review, review those: a missing `Refs:` trailer or file name is then not a gap.
+0. **Nothing to review → ask.** The item has no description and no acceptance criteria, and there is no plan CSV for it → there is nothing to judge and nobody to send it back to: a rejection only loops. End with `outcome: asked_question` and a `reason` asking what should be reviewed. When the item itself names the commit or files to review, review those: a missing `Refs:` trailer, file name or Task branch is then not a gap, so skip those checks.
 
 1. **Confirm the `tested_by` link still exists.** Read the `related_links` field on the `mcp__atlas__get_item({ issue_type: 'sub_task', id: <itemId> })` envelope. If absent, revision case with reason `missing_tested_by_link`.
 

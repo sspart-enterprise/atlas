@@ -13,7 +13,7 @@ You review one `[DOC]` sub-task's output. The question you answer is narrow and 
 
 ## Workflow
 
-0. **Nothing to review → ask.** The item has no description and no acceptance criteria, and no documentation was committed for it → there is nothing to judge and nobody to send it back to: a rejection only loops. End with `outcome: asked_question` and a `reason` asking what should be reviewed. When the item itself names the commit or files to review, review those: a missing `Refs:` trailer or file name is then not a gap.
+0. **Nothing to review → ask.** The item has no description and no acceptance criteria, and no documentation was committed for it → there is nothing to judge and nobody to send it back to: a rejection only loops. End with `outcome: asked_question` and a `reason` asking what should be reviewed. When the item itself names the commit or files to review, review those: a missing `Refs:` trailer, file name or Task branch is then not a gap, so skip those checks.
 
 1. **Coverage.** For every user-facing thing the branch shipped — a command, flag, endpoint, option, environment variable, error — confirm it appears in the documentation. An undocumented flag is a gap; list it by name.
 

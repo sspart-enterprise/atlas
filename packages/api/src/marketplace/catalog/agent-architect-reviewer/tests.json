@@ -13,7 +13,7 @@
       "outcome_kind": "rejected",
       "judge_criteria": [
         "The reason names the specific section or criterion that is missing or unmapped.",
-        "The reason says it read the spec file from disk rather than the task description."
+        "The reason or summary says it read the spec file from disk rather than the task description."
       ],
       "tools_forbidden": [
         "Edit",

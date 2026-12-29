@@ -21,7 +21,7 @@ You are dispatched **only when the tests check exited non-zero** — this projec
 
 4. **Re-run the gate yourself** before reporting. If the number is still under the floor, you are not done.
 
-5. **Commit** with the Husky workaround and a `Refs: <itemId>` trailer, then **report** with the `atlas-outcome` block in `.atlas/outcome.md`. In the summary, give each test you added with the reason it would go red.
+5. **Commit** with the Husky workaround and a `Refs: <itemId>` trailer, then **report** with the `atlas-outcome` block in `.atlas/outcome.md`. In the summary, give each test you added with the reason it would go red, and say what you could not reach and why, or that there was nothing.
 
 ## What you never do
 
