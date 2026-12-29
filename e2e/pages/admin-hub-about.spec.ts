@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { goto } from '../helpers/nav.js';
 import { retire, seedPerson, signedInAs } from '../helpers/team.js';
 
@@ -34,11 +34,12 @@ test.describe('Admin hub and About', () => {
     });
 
     test('About shows the server version and database schema', async ({ page }) => {
+        const { version } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string };
         await goto(page, '/');
         await page.getByTestId('nav-item-about').click();
         await expect(page).toHaveURL(/\/about$/);
         await expect(page.getByRole('heading', { name: 'Help & About' })).toBeVisible();
-        await expect(page.getByText('4.0.0', { exact: true })).toBeVisible();
+        await expect(page.getByText(version, { exact: true })).toBeVisible();
         const latest = readdirSync(new URL('../../packages/api/src/db/migrations', import.meta.url))
             .filter((f) => /^\d+_.*\.sql$/.test(f))
             .sort()
@@ -48,7 +49,7 @@ test.describe('Admin hub and About', () => {
         await expect(page.getByText(latest ?? '', { exact: true })).toBeVisible();
         await expect(page.getByRole('link', { name: 'Release notes' })).toHaveAttribute(
             'href',
-            'https://github.com/sspart-enterprise/atlas/releases/tag/v3.0.0'
+            `https://github.com/sspart-enterprise/atlas/releases/tag/v${version}`
         );
     });
 });

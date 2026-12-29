@@ -25,6 +25,8 @@ export interface KanbanItem {
     title: string;
     status: IssueStatus;
     assignee_agent_id: string | null;
+    /** Who owns it, shown when no agent is assigned; the viewer (`ownerName`) when unknown. */
+    owner?: { name: string; accent_color: string } | null | undefined;
     /** Not draggable: the viewer may not move it (a project viewer). */
     locked?: boolean | undefined;
 }
@@ -187,7 +189,7 @@ function Card({
                 {assignee ? (
                     <AgentChip agent={assignee} size="sm" />
                 ) : (
-                    <AgentChip agent={{ name: ownerName, accent_color: ownerAccent }} size="sm" />
+                    <AgentChip agent={item.owner ?? { name: ownerName, accent_color: ownerAccent }} size="sm" />
                 )}
             </Box>
         </SspartPressable>

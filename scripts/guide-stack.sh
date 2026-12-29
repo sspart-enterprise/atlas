@@ -5,6 +5,7 @@
 # SIMULATED chip and never show the Owner's own projects.
 #
 #   scripts/guide-stack.sh up     # drop/create atlas_guide, migrate, seed, build, start
+#   scripts/guide-stack.sh restart # rebuild the web app and start again, keeping the data
 #   scripts/guide-stack.sh down   # stop the servers (leaves the DB and /tmp/atlas-guide)
 #   scripts/guide-stack.sh drop   # down + DROP DATABASE atlas_guide + rm -rf /tmp/atlas-guide
 #
@@ -42,32 +43,42 @@ wait_for() {
     echo "timed out waiting for $1" >&2; exit 1
 }
 
-case "${1:-}" in
-up)
-    down
-    (cd "$ROOT" && pnpm db:up >/dev/null && pnpm db:wait >/dev/null)
-    rm -rf "$DATA"
-    mkdir -p "$LOGS"
-    psql "DROP DATABASE IF EXISTS ${DB} WITH (FORCE);"
-    psql "CREATE DATABASE ${DB};"
-    (cd "$ROOT" && DATABASE_URL="$DB_URL" pnpm --filter @atlas/api exec tsx src/db/run-migrations.ts latest >/dev/null)
-    (cd "$ROOT" && DATABASE_URL="$DB_URL" GUIDE_DATA="$DATA" pnpm exec tsx e2e/fixtures/guide-seed.ts)
-    (cd "$ROOT" && pnpm -F @atlas/web build >"$LOGS/build.log" 2>&1)
+start() {
     # Every value the root .env would otherwise supply that could leak into the
     # guide or write outside $DATA is pinned here; dotenv never overrides these.
+    # The tracker addresses are dead ends: sample sources must never reach a real company's tracker.
+    # IS_DEMO keeps the account's email and organisation out of Claude Code's own screens.
     # `exec` + </dev/null so no subshell is left holding the caller's stdout open.
     (cd "$ROOT" && exec env DATABASE_URL="$DB_URL" API_PORT=$API_PORT ATLAS_MCP_PORT=$MCP_PORT WEB_PORT=$WEB_PORT \
-        ATLAS_AI_ENABLED=true ATLAS_MASTER_KEY="$(node -e 'console.log(require("crypto").randomBytes(32).toString("base64"))')" ATLAS_DATA_DIR="$DATA/keys" \
+        ATLAS_AI_ENABLED=true ATLAS_MASTER_KEY="$(cat "$DATA/master.key")" ATLAS_DATA_DIR="$DATA/keys" \
+        ATLAS_PUBLIC_URL="http://127.0.0.1:${WEB_PORT}" ATLAS_EXECUTION=local ATLAS_WORKSPACE_PATH="$DATA/workspace" IS_DEMO=1 DISABLE_AUTOUPDATER=1 \
+        ATLAS_E2E=1 ATLAS_LINEAR_API_URL=http://127.0.0.1:9/graphql ATLAS_GITHUB_API_BASE=http://127.0.0.1:9 \
         ATLAS_LOG_FILE=off ATLAS_PTY_DUMP=false ATLAS_LOG_LEVEL=warn ATLAS_REQUEST_LOG=false \
         nohup pnpm --filter @atlas/api start >"$LOGS/api.log" 2>&1 </dev/null) & echo $! >>"$LOGS/pids"
     (cd "$ROOT" && exec env WEB_PORT=$WEB_PORT API_PROXY_TARGET="http://127.0.0.1:${API_PORT}" \
         nohup pnpm --filter @atlas/web exec vite preview --strictPort --host 127.0.0.1 --port $WEB_PORT \
         >"$LOGS/web.log" 2>&1 </dev/null) & echo $! >>"$LOGS/pids"
-    wait_for "http://127.0.0.1:${API_PORT}/api/settings"
+    wait_for "http://127.0.0.1:${API_PORT}/api/health"
     wait_for "http://127.0.0.1:${WEB_PORT}/"
     echo "guide stack up: web http://localhost:${WEB_PORT}  api :${API_PORT}  db ${DB}  data ${DATA}"
+}
+
+case "${1:-}" in
+up)
+    down
+    (cd "$ROOT" && pnpm db:up >/dev/null && DATABASE_URL="${DB_URL%/*}/postgres" pnpm db:wait >/dev/null)
+    rm -rf "$DATA"
+    mkdir -p "$LOGS"
+    node -e 'console.log(require("crypto").randomBytes(32).toString("base64"))' >"$DATA/master.key"
+    psql "DROP DATABASE IF EXISTS ${DB} WITH (FORCE);"
+    psql "CREATE DATABASE ${DB};"
+    (cd "$ROOT" && DATABASE_URL="$DB_URL" pnpm --filter @atlas/api exec tsx src/db/run-migrations.ts latest >/dev/null)
+    (cd "$ROOT" && DATABASE_URL="$DB_URL" GUIDE_DATA="$DATA" pnpm exec tsx e2e/fixtures/guide-seed.ts)
+    (cd "$ROOT" && pnpm -F @atlas/web build >"$LOGS/build.log" 2>&1)
+    start
     ;;
+restart) down; (cd "$ROOT" && pnpm -F @atlas/web build >"$LOGS/build.log" 2>&1); start ;;
 down) down ;;
 drop) down; psql "DROP DATABASE IF EXISTS ${DB} WITH (FORCE);"; rm -rf "$DATA" ;;
-*) echo "usage: $0 up|down|drop" >&2; exit 2 ;;
+*) echo "usage: $0 up|restart|down|drop" >&2; exit 2 ;;
 esac

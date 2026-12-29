@@ -54,7 +54,7 @@ export function FormRow({ label, children }: FormRowProps) {
             <SspartText variant='caption' tone='secondary' weight={500} as='p'>
                 {label}
             </SspartText>
-            <Box>{children}</Box>
+            <Box sx={{ minWidth: 0 }}>{children}</Box>
         </Box>
     );
 }

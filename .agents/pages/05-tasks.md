@@ -23,7 +23,7 @@ List every Task across all projects (ADR 0015: a Task is the top-level item; its
 - **New task** button → `/tasks/new`; disabled when no projects exist
 
 **Filters (`TaskFiltersBar`)**
-- Assignee chips — All / Assigned to me (no agent) / Assigned to AI; counts scoped to the other active filters
+- Assignee chips — All / Assigned to me (no agent, and the Task is yours: an admin's count leaves out other people's Tasks) / Assigned to AI; counts scoped to the other active filters
 - **By project** dropdown, **Status** dropdown (unified `IssueStatus` set; first option **Any**) — both are buttons (Enter / Space open them); the project chip shows the picked project. **Search tasks** field matches id, title and description (`/` focuses it)
 - State lives in the URL (`?project` by name — an id also works, `?status`, `?filter`, `?q`)
 
