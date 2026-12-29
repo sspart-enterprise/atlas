@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Runner protocol (Atlas Enterprise). One outbound WebSocket
 // per runner at `/api/runners/connect`, JSON text frames. Both the API and
 // `@atlas/runner` import these, so a field added on one side cannot be

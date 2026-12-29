@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // `{{var}}` templating and `KEY=value` output parsing shared by the engine, the
 // runner and the editor. Pure: no I/O, so it is safe on every side.
 

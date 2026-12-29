@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { Link as RouterLink } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import type { IProject, IProjectRepo } from '@atlas/shared';

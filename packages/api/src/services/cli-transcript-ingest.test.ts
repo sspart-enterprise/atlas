@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { beforeEach, describe, expect, it, vi, afterAll, afterEach } from 'vitest';
 import { mkdtemp, writeFile, mkdir, rm, symlink, realpath } from 'node:fs/promises';
 import { join } from 'node:path';

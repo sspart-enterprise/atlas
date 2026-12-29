@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // The two temp files `runNamedCommand` writes (the wrapper script and the
 // `$ATLAS_OUTPUT` file) are removed even when writing one of them throws.
 import { afterEach, describe, expect, it, vi } from 'vitest';

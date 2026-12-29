@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Catalog contract — the free tier of the agent eval harness.
 //
 // Everything Atlas ships to a customer install comes from this directory and

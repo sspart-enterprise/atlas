@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // A workflow run's code changes, read inside Atlas instead of on GitHub.
 //
 // Each repo of the run is diffed from the best copy of its work still on this

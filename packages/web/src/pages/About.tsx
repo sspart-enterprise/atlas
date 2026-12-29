@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import Box from '@mui/material/Box';
 import { useNavigate } from 'react-router-dom';
 import { useCurrentUser } from '../hooks/useAuth.js';
@@ -7,6 +9,7 @@ import { useSetPageTitle } from '../components/shell/index.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { ApiErrorAlert } from '../components/ApiErrorAlert.js';
 import { Attribution } from '../components/Attribution.js';
+import { LegalNotice } from '../components/LegalNotice.js';
 import { COLOR } from '../theme/colors.js';
 import { SettingsSection } from './settings/SettingsSection.js';
 import { SspartButton } from '@sspart/ui/button';
@@ -16,8 +19,6 @@ import { SspartText } from '@sspart/ui/layout';
 
 const FEEDBACK_URL = 'https://github.com/sspart-enterprise/atlas/issues';
 const REPO_URL = 'https://github.com/sspart-enterprise/atlas';
-const NOTICE_URL = 'https://github.com/sspart-enterprise/atlas/blob/main/NOTICE';
-const LICENCE_URL = 'https://www.gnu.org/licenses/agpl-3.0.html';
 const DOCS_URL = 'https://github.com/sspart-enterprise/atlas/tree/main/docs';
 
 const LINK_SX = {
@@ -150,15 +151,8 @@ export function About() {
                     <FactRow label="Source code">
                         <ExternalLink href={REPO_URL}>github.com/sspart-enterprise/atlas</ExternalLink>
                     </FactRow>
-                    {/* Appropriate Legal Notices (AGPL section 0): copyright, no warranty, the right to convey, where the licence is. NOTICE relies on this row. */}
                     <FactRow label="Licence">
-                        <ExternalLink href={LICENCE_URL}>GNU AGPL, version 3</ExternalLink>
-                        {' · '}
-                        <ExternalLink href={NOTICE_URL}>Additional terms</ExternalLink>
-                        <SspartText variant='caption' tone='secondary' as='p' sx={{ mt: 0.25 }}>
-                            © 2026 Sspart Enterprise Private Limited. Atlas is free software: you may share and change it
-                            under this licence. It comes with no warranty.
-                        </SspartText>
+                        <LegalNotice />
                     </FactRow>
                 </Box>
                 <Box sx={{ mt: 2, display: 'flex', gap: 1, flexWrap: 'wrap' }}>

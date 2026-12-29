@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // A workflow run pinned to a runner — checkout, End's git
 // (commit leftovers, push, PR) and teardown all go to the runner as jobs;
 // here a fake socket answers them.

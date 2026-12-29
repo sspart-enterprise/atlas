@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // A dialog's submit button is disabled while its request runs, and a disabled
 // button drops focus to <body> — outside the dialog, so MUI's Escape handler
 // (on the dialog) never sees the next keypress and Escape needed two presses.

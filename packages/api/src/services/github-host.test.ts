@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { assertGithubUrl, githubApiBase, githubHost, githubRepoSlug } from './github-host.js';
 

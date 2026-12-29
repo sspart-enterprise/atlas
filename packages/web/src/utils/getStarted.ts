@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Hiding the Get started checklist is remembered per browser and per person (controller ruling: no
 // stored onboarding state on the server). Storage can throw (private mode, blocked): then the card shows.
 const key = (userId: string) => `atlas.getStarted.dismissed.${userId}`;

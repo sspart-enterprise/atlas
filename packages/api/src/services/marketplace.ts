@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Marketplace service. Reads the marketplace_agents table (seeded by
 // runSeed from the catalog folder), provides search / get-full / diff /
 // install. The catalog folder is touched ONLY by the seed script — at

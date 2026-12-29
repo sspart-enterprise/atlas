@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // The sample repo agent tests run in, as the commits that build it.
 //
 // The shipped tests (`marketplace/catalog/*/tests.json`) name these commits and

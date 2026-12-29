@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { sql, type SelectQueryBuilder } from 'kysely';
 
 // Any select builder: only raw column refs are used, so row types do not matter

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { requireProjectRole, viewerOf, visibleProjectIds, workScope } from '../services/authz.js';
 import { runsForViewer as hintsForViewer } from '../services/failure-hint-context.js';
 import type { App, Reply, Req } from '../http/app.js';

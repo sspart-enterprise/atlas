@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { Link as RouterLink } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader.js';
 import { SspartButton } from '@sspart/ui/button';

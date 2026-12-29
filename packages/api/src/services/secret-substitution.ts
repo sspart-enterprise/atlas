@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // 2026-06-10 — `${variable.KEY}` placeholder substitution for the
 // per-project setup-script runner.
 //

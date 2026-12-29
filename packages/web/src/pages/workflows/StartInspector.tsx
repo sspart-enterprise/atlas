@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import { RunnerLabelsSchema, WORKFLOW_INPUT_KINDS, type IProject, type IWorkflow } from '@atlas/shared';

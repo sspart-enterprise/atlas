@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { type GhComment, type GhIssue, closeIssue, ghRequest, listComments, listIssues, postComment } from './github-issues-api.js';
 import { githubHost, githubRepoSlug } from './github-host.js';
 import { ISSUE_POLL_MINUTES, composeImported, createIssueBridge } from './issue-bridge.js';

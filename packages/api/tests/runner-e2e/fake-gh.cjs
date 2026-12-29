@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // `gh` stand-in for the runner e2e suite (runner-process.e2e.ts), first on the
 // real `atlas-runner` process's PATH. The runner spawns `gh` without a shell, so
 // on Windows it must be an .exe: there `gh.exe` is a hard link to node.exe and

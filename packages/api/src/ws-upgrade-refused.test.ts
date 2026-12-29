@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // A WebSocket upgrade the principal or authz hook refuses (401/403) is answered
 // on the raw upgrade socket, which nothing but http/app.ts closes. Left open it
 // is a leak per refused upgrade (a revoked runner retried every 30 s) and

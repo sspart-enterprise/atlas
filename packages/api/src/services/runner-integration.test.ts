@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Runner integration: a real `atlas-runner` started in-process,
 // connected to the test server over loopback WebSocket, with
 // ATLAS_AI_ENABLED off (simulated agent steps). Nothing in the engine, the

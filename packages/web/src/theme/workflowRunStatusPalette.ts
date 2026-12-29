@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // ADR 0014: workflow-run statuses, in the same tones as the item statuses they correspond to.
 import type { WorkflowRunStatus } from '@atlas/shared';
 import { STATUS_TONE, type StatusPaletteEntry } from './tokens.js';

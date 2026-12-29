@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Loads what `failureHint` needs (ADR 0049): runners, the repo's credential and host, admin names.
 // Kept apart from `failure-hints.ts` so that module stays pure.
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { IAzdoConnection, IAzdoProject, IAzdoQueryTestResult, IAzdoSource, IAzdoSyncResult, IAzdoUserQuery } from '@atlas/shared';
 import { AtlasApiError, request, type AzdoSourceInput } from '../api/api.js';

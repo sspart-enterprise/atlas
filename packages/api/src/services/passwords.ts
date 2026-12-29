@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { hashPassword, needsRehash, verifyPassword as verifyCurrent } from '@sspart/server/crypto';
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // 2026-08-04 — Terminal finalize diff. One vocabulary for file status,
 // shared by the modal, the file list, and the header stats. `describeCode`
 // moved here from `StopSessionModal.tsx` so the three surfaces can't drift.

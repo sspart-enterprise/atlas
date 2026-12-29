@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { makeTlsPair, startFakeSyslog, startFakeWebhook, type FakeSyslog, type FakeWebhook, type TlsPair } from '../../packages/api/tests/_log-receivers.js';
 import { API, FAKE_LOG_SYSLOG_PORT, FAKE_LOG_WEBHOOK_PORT, apiPost } from '../helpers/api.js';

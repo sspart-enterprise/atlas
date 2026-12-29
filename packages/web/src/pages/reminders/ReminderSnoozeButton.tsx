@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { useSnoozeReminder } from '../../hooks/useReminders.js';
 import { usePreferences } from '../../hooks/usePreferences.js';
 import { useToast } from '../../hooks/useToast.js';

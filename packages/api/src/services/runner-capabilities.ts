@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import type { IRunnerCapabilities } from '@atlas/shared';
 
 // A leaf on purpose: `runners.ts` and `runner-rpc.ts` both read it, and runner-rpc → principal → runners is a cycle.

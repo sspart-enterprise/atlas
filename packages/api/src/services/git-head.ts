@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Git log format for the `GET /api/projects/:id/head` route. We embed an
 // explicit unit-separator (`\x1f`, ASCII 0x1F) between fields so the subject
 // can contain anything — colons, parens, mid-dots, the words "abc" — without

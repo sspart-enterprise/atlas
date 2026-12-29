@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { Kysely, PostgresDialect } from 'kysely';
 import type { LogEvent as KyselyLogEvent } from 'kysely';
 import type pg from 'pg';

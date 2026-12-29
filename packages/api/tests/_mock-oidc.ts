@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // A minimal OpenID Provider for the OIDC integration test ("the
 // OIDC flow is covered by an integration test against a mock issuer").
 // Discovery, JWKS, and a token endpoint that enforces PKCE (S256), the client

@@ -36,6 +36,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm lint:knip
+      - run: pnpm lint:licence
       - run: pnpm lint:secrets
       - run: pnpm build
       - run: pnpm -F @atlas/web bundle:check

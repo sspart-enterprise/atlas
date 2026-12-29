@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as TerminalRelayModule from './terminal-relay.js';
 import type * as RunnersModule from './runners.js';

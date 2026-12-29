@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Failure hints (ADR 0049): one pure module that turns a park reason or a dispatch wait reason
 // into the fix that clears it. No DB imports (the loader is `failure-hint-context.ts`). The wait
 // reasons live here so a hint can match its own constants; `runner-exec.ts` re-exports

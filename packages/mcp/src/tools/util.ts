@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import type { IssueType } from '@atlas/shared';
 import { AtlasApiError, type IApiClient } from '../api-client.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';

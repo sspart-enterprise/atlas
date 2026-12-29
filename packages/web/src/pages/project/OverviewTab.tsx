@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import Box from '@mui/material/Box';
 import { RetryAlert } from '../../components/ApiErrorAlert.js';
 import type { ProjectCounts } from '../../api/types.js';

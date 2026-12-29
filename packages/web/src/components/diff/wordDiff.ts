@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // 2026-08-04 — Terminal finalize diff. Intra-line highlighting for a paired
 // -/+ line. This is the thing that makes a diff read like an IDE rather than
 // like a wall of red and green.

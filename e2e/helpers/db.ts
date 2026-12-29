@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { execFileSync } from 'node:child_process';
 
 // Plain SQL on the e2e DB (atlas_e2e on the dev postgres container), for

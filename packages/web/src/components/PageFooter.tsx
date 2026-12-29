@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import Box from '@mui/material/Box';
 import { SspartSelect } from '@sspart/ui/inputs';
 import { SspartPagination, SspartText } from '@sspart/ui/layout';

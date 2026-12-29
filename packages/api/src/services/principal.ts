@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import type { App, Req } from '../http/app.js';
 import type { ApiErrorBody } from '@atlas/shared';
 import { db } from '../db/kysely-client.js';

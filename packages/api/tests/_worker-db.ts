@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Runs in each vitest worker before its test file loads (setupFiles), so the
 // services' `db` singleton connects to this worker's own clone of the test DB
 // (`tests/_global-setup.ts`). Workers then never TRUNCATE each other's rows.

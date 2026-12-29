@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Bring-up for one load scenario: 1 or 2 real `main.ts` replicas behind a
 // round-robin TCP front, an admin and a fan-out member seeded in-process,
 // P projects with a `quick` workflow each, and R fake runners connected

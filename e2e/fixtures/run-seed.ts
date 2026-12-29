@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Theme 13 — tiny wrapper that invokes the api seed module. Spawned
 // by `e2e/global-setup.ts` with DATABASE_URL pointing at atlas_e2e
 // so the seed runs against the e2e DB (not the dev DB). Also sets the

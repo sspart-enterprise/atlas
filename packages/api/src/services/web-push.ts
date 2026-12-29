@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import webpush, { type PushSubscription, type WebPushError } from 'web-push';
 import { db } from '../db/kysely-client.js';
 import { notificationsService } from './notifications.js';

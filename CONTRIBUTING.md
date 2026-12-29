@@ -35,4 +35,8 @@ Coverage floors and bundle budgets are not lowered to make a change pass.
 
 Atlas is licensed under AGPL-3.0 with the additional terms in [NOTICE](NOTICE). By contributing, you agree that your contribution is licensed under the same terms, and you confirm that you have the right to submit it. You keep your copyright.
 
+Sign off every commit with `git commit -s`. The `Signed-off-by` line, with your name and email, certifies the [Developer Certificate of Origin 1.1](https://developercertificate.org/): you wrote the change, or may pass it on under this licence.
+
+New source files start with the two licence lines the other files have; `pnpm lint:licence` checks them. Do not remove or hide the "by SSPART" credit.
+
 Please follow the [code of conduct](CODE_OF_CONDUCT.md).

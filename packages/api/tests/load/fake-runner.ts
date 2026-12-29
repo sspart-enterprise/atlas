@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // A protocol-level fake runner over a real WebSocket (protocol 4). It runs no
 // CLI and touches no disk: agent steps stream `lines` stdout lines over
 // `agentMs`, every other job answers after `jobMs` with a canned result, and

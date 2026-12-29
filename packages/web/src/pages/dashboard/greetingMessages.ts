@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Time-bucketed greeting bank for the Dashboard kicker.
 //
 // The kicker pairs with the owner name to form lines like:

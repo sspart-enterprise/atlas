@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Reminders against the real notifications service: Owner-timezone schedules
 // (server pinned to TZ=UTC by vitest.config), pause / resume, snooze, the fire
 // log, hard delete, the status filter, the single-fire claim and the

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Hover-prime the lazy chunk for a target route so the click-to-paint path
 // no longer waits for the chunk to download. Each route maps to the same
 // `import('./pages/X.js')` expression that App.tsx already feeds to

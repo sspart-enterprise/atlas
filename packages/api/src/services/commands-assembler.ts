@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Commands assembler — writes every catalog agent's `prompt_md` to the
 // CLI-canonical slash-command locations inside the worktree.
 //

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // failure-hints.ts is pure: every rule, the per-viewer variants (F16, F17) and the login lines it
 // shares with step-error-retry. The failure texts are the CLIs' and git hosts' own wording, as cited
 // in the rules (inline here rather than fixture files).

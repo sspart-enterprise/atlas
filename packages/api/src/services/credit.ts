@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // The credit SSPART's licence term (NOTICE) asks every copy of Atlas to keep.
 
 export const SSPART_URL = 'https://sspart-enterprise.com';

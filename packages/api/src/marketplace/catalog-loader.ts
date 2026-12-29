@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Catalog loader. Walks packages/api/src/marketplace/catalog/* and returns a
 // normalized in-memory representation. The seed script consumes this to
 // upsert marketplace_agents; the runtime never reads the catalog folder

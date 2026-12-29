@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Runner registration and listing, at the service level: expiry,
 // token lookup, live jobs and revoke edges (routes/runners.test.ts covers HTTP).
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

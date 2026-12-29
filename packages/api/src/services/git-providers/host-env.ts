@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // ADR 0036 — one host per git provider per install, from an env var. Shared by
 // every provider so the host check and the test-only API override are one code
 // path: the override is the guard that keeps a token on its own host.

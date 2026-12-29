@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { GIT_PROVIDER_LABELS, type GitProviderId } from '@atlas/shared';
 import { ApiError } from '../../utils/errors.js';
 import { githubHost } from '../github-host.js';

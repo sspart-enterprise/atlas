@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import type { AgentCli } from '@atlas/shared';
 import { sql, type RawBuilder } from 'kysely';
 import JSZip from 'jszip';

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // `agent.run`: an agent step shipped to a runner (here a fake
 // socket). The run row, the bundle and the result handling are real.
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

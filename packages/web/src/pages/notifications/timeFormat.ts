@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Format helpers shared between the Notification Log and In-App Feed tabs.
 // Kept tiny on purpose — no date-fns/dayjs dependency.
 

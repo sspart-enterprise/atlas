@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { useState, type MouseEvent, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { SspartAppShell, type ShellNavGroup } from '@sspart/ui/shell';
@@ -248,14 +250,18 @@ export function AppShell({
             navFooter={<Attribution />}
             showThemeToggle={false}
             actions={
-                isMobile ? (
-                    <>
-                        <HeaderMascot size={32} />
-                        {page?.trailing}
-                    </>
-                ) : (
-                    <HeaderStatus onShortcutsOpen={onShortcutsOpen} />
-                )
+                <>
+                    {/* NOTICE term 1: the credit is on every page, so the top bar takes over when the sidebar cannot show it. */}
+                    {(isMobile || collapsed) && <Attribution height={16} />}
+                    {isMobile ? (
+                        <>
+                            <HeaderMascot size={32} />
+                            {page?.trailing}
+                        </>
+                    ) : (
+                        <HeaderStatus onShortcutsOpen={onShortcutsOpen} />
+                    )}
+                </>
             }
             {...(user ? { user: { name: user.display_name } } : {})}
             userMenu={[

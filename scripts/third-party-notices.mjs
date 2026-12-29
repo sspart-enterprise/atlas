@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Writes THIRD_PARTY_NOTICES.md: every production dependency with its licence text, and the bundled fonts.
 // Run `pnpm notices` after a dependency changes.
 import { execFileSync } from 'node:child_process';

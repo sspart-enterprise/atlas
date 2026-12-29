@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Diff two perf harness results into a markdown table.
 //   node scripts/perf-compare.mjs e2e-logs/perf/before.json e2e-logs/perf/after.json
 // Lower is better for every column except mid_scroll_text (0 = blank list).

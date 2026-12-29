@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Golden-set runner — files fixture Tasks and waits for the workflow to finish.
 //
 // This is the paid half of the eval harness. `eval-score.ts` reads whatever is

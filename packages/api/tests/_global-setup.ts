@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Vitest globalSetup. Runs ONCE before any test file loads. Responsible for:
 //   1. Computing the test DATABASE_URL (default: atlas_test on the local PG).
 //   2. Ensuring the test DB exists (CREATE DATABASE if missing).

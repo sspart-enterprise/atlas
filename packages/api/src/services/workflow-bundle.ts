@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Workflow bundle: a zip that imports into any Atlas install.
 //
 //   workflow.json          the workflow's portable fields (no id, no project)

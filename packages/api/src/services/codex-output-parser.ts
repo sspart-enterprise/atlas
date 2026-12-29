@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Reads `codex exec --json` output (one event per line) and Codex rollout
 // files. Field names are codex 0.167.1's; the nesting comes from its
 // published examples and is unverified against a live run (ADR 0038).

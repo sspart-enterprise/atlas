@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // A fake SAML IdP for the api tests (ADR 0043, Wave 7 test phase). It signs
 // real responses with xml-crypto 6.4.0 (the version node-saml 5.2.0 verifies
 // with) the way an IdP does: exclusive c14n, enveloped, the Signature right

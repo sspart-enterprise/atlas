@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 export function formatCostUsd(usd: number | null | undefined): string {
     if (usd == null) return '—';
     if (usd === 0) return '$0.00';

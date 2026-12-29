@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { db, closeDb } from '../db/kysely-client.js';
 import { createItem, rowToSubTask, rowToTask, searchItems } from '../services/items.js';
 import { itemLinks } from '../services/item-links.js';

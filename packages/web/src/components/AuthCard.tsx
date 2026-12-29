@@ -1,11 +1,14 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import { COLOR } from '../theme/colors.js';
 import { AtlasLogo } from './AtlasLogo.js';
 import { Attribution } from './Attribution.js';
+import { LegalNotice } from './LegalNotice.js';
 import { SspartText, SspartStack, SspartCard } from '@sspart/ui/layout';
 
-/** The centred card /login and /setup render in, outside the app shell. */
+/** The centred card for the pages outside the app shell: /login, /setup and a forced password change. */
 export function AuthCard({
     title,
     subtitle,
@@ -54,6 +57,9 @@ export function AuthCard({
                 {children}
             </SspartCard>
             <Attribution prefix='Atlas, by' />
+            <Box sx={{ maxWidth: width }}>
+                <LegalNotice align='center' />
+            </Box>
         </Box>
     );
 }

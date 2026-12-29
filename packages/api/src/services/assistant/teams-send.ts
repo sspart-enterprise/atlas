@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import type { ITeamsAppSettings, SetTeamsAppInput } from '@atlas/shared';
 import { db } from '../../db/kysely-client.js';
 import { ApiError } from '../../utils/errors.js';

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // The load harness's pure parts (Wave 9): parameters and their DB guard, the
 // histogram, the soak RSS verdict, threshold evaluation and baseline drift.
 import { describe, expect, it } from 'vitest';

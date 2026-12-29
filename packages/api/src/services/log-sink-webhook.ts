@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { createHmac, randomUUID, X509Certificate } from 'node:crypto';
 import { request } from 'node:https';
 import type { IAuditEvent } from '@atlas/shared';

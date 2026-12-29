@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Runner end-to-end: the REAL `atlas-runner` CLI (packages/runner/bin, run
 // through tsx exactly as `npm i -g …tgz` installs it) as a child process,
 // registered through its own device-code flow, against this API listening on

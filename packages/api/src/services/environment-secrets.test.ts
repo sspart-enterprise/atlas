@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { truncateAll, testDb } from '../../tests/_pg-db.js';
 import { environmentSecretsService } from './environment-secrets.js';

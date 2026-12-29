@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // In-process log-sink receivers for the W8 tests (ADR 0045): a TLS key pair
 // made by the openssl CLI (nothing private is committed), a signed-webhook
 // receiver and an RFC 5425 octet-counted syslog receiver. Both listen on

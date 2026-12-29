@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // 2026-08-04 — Terminal finalize diff. A ~2 KB gz hand-rolled tokenizer.
 //
 // No third-party highlighter: the web bundle budget is a hard CI gate and

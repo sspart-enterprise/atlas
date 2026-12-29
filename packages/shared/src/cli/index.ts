@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import type { AgentCli, CliDialect } from '../types/index.js';
 
 // The CLI registry. Every enumeration of "which CLIs exist" derives from

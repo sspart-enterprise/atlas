@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { randomUUID } from 'node:crypto';
 import { rm, access } from 'node:fs/promises';
 import { resolve as resolvePath, sep } from 'node:path';

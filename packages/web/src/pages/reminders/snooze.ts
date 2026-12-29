@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Snooze choices shared by the Reminders row menu and the feed's reminder card.
 // "Tomorrow 9:00" is 9:00 in your zone (preferences.timezone,
 // the same zone the server schedules daily/weekly reminders in), not the

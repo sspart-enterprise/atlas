@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // 2026-06-22 - Terminal v1; multi-CLI extended in v2.
 //
 // PTY-backed CLI session host. Owns one in-memory Map keyed by

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // The Wave 9 hypotheses, written down before measuring. Each `claim` quotes
 // its source; a failed threshold is a finding, never a silent edit: changing a
 // limit needs a one-line reason in the results' `notes` and the readiness doc.

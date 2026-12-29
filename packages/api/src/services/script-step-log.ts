@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { mkdir, appendFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 

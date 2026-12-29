@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Every `sampleMs`: each replica's `/api/_perf/process`, one Postgres line and
 // one harness line, appended to `samples.ndjson`; every minute the Book's
 // per-minute histograms to `minutes.ndjson`. Keeps running aggregates (maxes,

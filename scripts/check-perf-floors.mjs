@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // W7 chunk 2 — perf-baseline regression gate.
 //
 // Reads `e2e-logs/perf-baseline.ndjson` (produced by `pnpm e2e:perf` /

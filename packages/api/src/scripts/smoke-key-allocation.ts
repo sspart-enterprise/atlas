@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Superseded by smoke-items.ts (which exercises the unified items model end to
 // end, including the per-project counter allocation). Kept as a forwarder so
 // any docs/scripts that reference this filename still print a useful pointer.

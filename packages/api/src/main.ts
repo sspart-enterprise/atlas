@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { buildApp } from './server.js';
 import { runSeed } from './db/seed.js';
 import { startAgentSchedulerPoller } from './services/agent-schedule-registry.js';

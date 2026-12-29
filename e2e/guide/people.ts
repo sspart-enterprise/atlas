@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // The invented company in the user guide's screenshots. Nobody here is real.
 export const ADMIN = { email: 'alex@acme.example', display_name: 'Alex Rivera', password: 'guide-stack-only-password' };
 export const AUTH_STATE = '/tmp/atlas-guide/auth.json';

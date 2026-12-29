@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Tiny line-diff viewer. We don't pull in `diff` or `react-diff-viewer`
 // because the surfaces that need this are small (prompt body + settings
 // JSON) and we want to keep the web bundle slim. The LCS-based row

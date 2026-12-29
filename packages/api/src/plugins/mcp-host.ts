@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // HTTP MCP host — binds the Atlas MCP to a fixed loopback port (4500)
 // so that ~/.claude.json carries ONE `atlas` entry (`url:
 // http://127.0.0.1:4500/mcp`) that always routes to whichever local

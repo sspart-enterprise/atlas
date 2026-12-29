@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Workstream #3 — per-project mutex for git operations.
 //
 // The worktree orchestrator runs `git fetch` / `git worktree add` /

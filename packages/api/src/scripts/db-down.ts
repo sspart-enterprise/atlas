@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Stop and remove the local Atlas Postgres container, optionally wiping the
 // data volume. Cross-platform replacement for the former db-down.ps1.
 //

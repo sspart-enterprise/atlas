@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // `pnpm -F @atlas/web start`: serve the production build.
 //
 //   ATLAS_HTTPS_PORT unset → `vite preview` (HTTP/1.1 on WEB_PORT), as before.

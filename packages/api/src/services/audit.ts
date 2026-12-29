@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { sql, type Kysely, type Selectable, type Transaction } from 'kysely';
 import type { Req } from '../http/app.js';
 import type { AuditAction, IAuditEntry, IAuditEvent, IAuditPage } from '@atlas/shared';

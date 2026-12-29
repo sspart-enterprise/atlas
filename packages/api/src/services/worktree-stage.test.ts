@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { join } from 'node:path';
 // Unit tests for worktree-stage.ts (stageCliWorktree).
 // All five assembler dependencies are mocked so this is a pure

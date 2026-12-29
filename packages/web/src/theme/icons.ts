@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import type { SspartIconName } from '@sspart/ui/icon';
 
 // Agents, guard-rails and marketplace entries store Material Symbols names (Atlas 3 drew them with that font).

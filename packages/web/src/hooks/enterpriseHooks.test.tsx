@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 /**
  * The session and runner hooks (Atlas Enterprise): what they fetch
  * and what each mutation leaves in the cache for the rest of the app.

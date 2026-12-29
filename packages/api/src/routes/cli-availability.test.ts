@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { describe, expect, it, beforeEach, afterEach, afterAll } from 'vitest';
 import type { App } from '../http/app.js';
 import { buildTestApp, ensureTestSession, runAs, TEST_USER_ID } from '../../tests/_auth.js';

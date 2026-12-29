@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Load drivers. Each talks to the replicas directly (the harness is the
 // balancer, so every sample knows which replica served it) and every cookie
 // POST carries `origin: front.url`, the children's ATLAS_PUBLIC_URL (F19).

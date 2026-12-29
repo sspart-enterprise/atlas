@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // P16 — Shared error handler for status PATCH calls.
 //
 // Per-kind status calls (`useTransitionTask`, sub-task transitions) hit

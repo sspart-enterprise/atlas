@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Pure JSONL-line parser for Claude Code stream-json `result` events.
 // Lives here because `agent-runner.ts` runs `claude -p --output-format
 // stream-json` for autonomous runs, and that mode DOES emit `result`

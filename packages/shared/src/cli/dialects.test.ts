@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { describe, it, expect } from 'vitest';
 import { AGENT_CLIS, CLI_DIALECT } from './index.js';
 import { CLI_DIALECTS, atlasMcpConfigJson, cliBinaryFor, type ICliAgentRunInput } from './dialects.js';

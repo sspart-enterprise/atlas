@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { screen, act, fireEvent, waitFor } from '@testing-library/react';
 import type { ITerminalOptions } from '@xterm/xterm';

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { describe, expect, it, beforeEach, afterAll, vi } from 'vitest';
 
 vi.mock('../routes/events.js', () => ({
@@ -153,15 +155,11 @@ describe('web-push service', () => {
             message: 'all gone',
             kind: 'update',
         });
-        await new Promise((r) => setTimeout(r, 50));
-        await sendWebPushForNotification(created.id);
-        const row = await notificationsService.get(created.id);
-        // When every subscription was 410-dead, push_status is reset to 'none'
-        // (no recipients remaining).
-        expect(row?.push_status).toBe('none');
-        // Both subscriptions should have been deleted.
-        const remaining = await testDb.selectFrom('push_subscriptions').selectAll().execute();
-        expect(remaining).toHaveLength(0);
+        // create() sends in the background: wait for its last write, not for a fixed time.
+        await vi.waitFor(async () => {
+            expect(await testDb.selectFrom('push_subscriptions').selectAll().execute()).toHaveLength(0);
+            expect((await notificationsService.get(created.id))?.push_status).toBe('none');
+        }, 5000);
     });
 });
 

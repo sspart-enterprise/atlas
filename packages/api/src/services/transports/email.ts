@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { createTransport } from 'nodemailer';
 import type { ISmtpConfig } from '../email-settings.js';
 import { appLog } from '../app-log.js';

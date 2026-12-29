@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Authz helper: subjects for each principal kind, visible projects,
 // the scope helpers, and the preHandler's fail-closed edges.
 import type { App, Req } from '../http/app.js';

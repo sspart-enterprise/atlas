@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // Renders the centralized "read these files" preamble the runner prepends to
 // every agent's slash-command body (and to the audit prompt snapshot), so
 // catalog prompts don't repeat it.

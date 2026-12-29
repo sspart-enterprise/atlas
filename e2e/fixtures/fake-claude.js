@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 // 2026-06-22 - Terminal v1 fake-claude binary for Playwright E2E.
 //
 // The Atlas cli-session-host spawns whatever `ATLAS_CLAUDE_BINARY`
