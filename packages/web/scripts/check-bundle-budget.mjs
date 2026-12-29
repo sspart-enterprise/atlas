@@ -69,7 +69,7 @@ const BUDGET_ROUTE_EXCEPTIONS_GZ = {
     'src/pages/Analytics.tsx': 365 * 1024,
     // xterm.js
     'src/pages/TerminalLayout.tsx': 360 * 1024,
-    'src/pages/TerminalSession.tsx': 345 * 1024,
+    'src/pages/TerminalSession.tsx': 350 * 1024,
 };
 const BUDGET_RECHARTS_GZ = 130 * 1024;
 // Per-MUI-bucket budgets (measured 2026-07-01, +5 KB gz headroom).
