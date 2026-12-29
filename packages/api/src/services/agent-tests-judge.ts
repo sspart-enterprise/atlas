@@ -176,29 +176,34 @@ export async function judgeAgentTestRun(
     if (!criteria || criteria.length === 0) return null;
     if (!runnerId && process.env['ATLAS_AI_ENABLED'] !== 'true') return null;
 
-    let raw: string;
-    try {
-        if (runnerId) {
-            const answer = await callRunner<IPromptOneshotResult>(runnerId, 'prompt.oneshot', {
-                prompt: buildPrompt(criteria, evidence),
-                cli: 'claude',
-                model: JUDGE_MODEL,
-                format: 'stream-json',
-            }, { timeoutMs: JUDGE_TIMEOUT_MS + 30_000 });
-            // AI is off on the runner: nothing was asked, exactly as when it is off here.
-            if (answer.simulated) return null;
-            raw = answer.text;
-        } else raw = await spawnJudge(buildPrompt(criteria, evidence));
-    } catch (err) {
-        return { verdict: 'abstained', reason: (err as Error).message, cost_usd: null };
+    const prompt = buildPrompt(criteria, evidence);
+    let cost_usd: number | null = null;
+    let outcome: ReturnType<typeof parseRunOutcome> = null;
+    // Asked again once when the block is missing: that is a slip of format, not
+    // a verdict. A verdict is never asked for twice.
+    for (let attempt = 0; attempt < 2 && !outcome; attempt++) {
+        let raw: string;
+        try {
+            if (runnerId) {
+                const answer = await callRunner<IPromptOneshotResult>(runnerId, 'prompt.oneshot', {
+                    prompt,
+                    cli: 'claude',
+                    model: JUDGE_MODEL,
+                    format: 'stream-json',
+                }, { timeoutMs: JUDGE_TIMEOUT_MS + 30_000 });
+                // AI is off on the runner: nothing was asked, exactly as when it is off here.
+                if (answer.simulated) return null;
+                raw = answer.text;
+            } else raw = await spawnJudge(prompt);
+        } catch (err) {
+            return { verdict: 'abstained', reason: (err as Error).message, cost_usd };
+        }
+        const cost = parseClaudeCostFromOutput(raw)?.total_cost_usd;
+        if (cost != null) cost_usd = (cost_usd ?? 0) + cost;
+        // Reuse the block the whole product already speaks. A bespoke JSON
+        // contract would be a second parser to write, cover and keep honest.
+        outcome = parseRunOutcome(raw);
     }
-
-    const cost = parseClaudeCostFromOutput(raw);
-    const cost_usd = cost?.total_cost_usd ?? null;
-
-    // Reuse the block the whole product already speaks. A bespoke JSON
-    // contract would be a second parser to write, cover and keep honest.
-    const outcome = parseRunOutcome(raw);
     if (!outcome) {
         return { verdict: 'abstained', reason: 'the judge did not answer in the expected form', cost_usd };
     }

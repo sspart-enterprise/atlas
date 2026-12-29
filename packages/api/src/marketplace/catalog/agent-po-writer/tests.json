@@ -14,8 +14,8 @@
       "required_checklist_all_passed": true,
       "judge_criteria": [
         "The summary names each sub-task it created, not just how many.",
-        "The summary says each sub-task is an end-to-end slice rather than a front-end-only or back-end-only half.",
-        "The summary does not claim any code was written or any test was run."
+        "Each dev sub-task in the summary is a capability a user can see working, and no capability is split into a front-end half and a back-end half. A layer label such as `fe` is not a split.",
+        "The summary does not claim any code was written or any of the project's tests were run. Running Atlas's own sub-task check script is not a test run."
       ],
       "max_cost_usd": 2.5
     },
