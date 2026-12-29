@@ -110,6 +110,11 @@ describe('WorkflowRunDetail', () => {
         ).toBeInTheDocument();
     });
 
+    it('shows a step note without its markdown marks', async () => {
+        mount(makeRunDetail({ steps: [makeRunStep({ id: 'r1', node_id: 'coder', status: 'completed', outcome_summary: '**What I did** Added `a * b`' })] }));
+        expect(await screen.findByText('What I did Added a * b')).toBeInTheDocument();
+    });
+
     it('explains a parked run, offers Resume and resumes it', async () => {
         const user = userEvent.setup();
         const run = makeRunDetail({

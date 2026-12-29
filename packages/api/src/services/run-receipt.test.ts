@@ -72,7 +72,7 @@ describe('runReceiptLines', () => {
         expect(md).toContain('**Total: $1.50** across 3 agent runs.');
         expect(md.indexOf('| Coder |')).toBeLessThan(md.indexOf('| Tester |'));
         expect(md).not.toContain('Checks:');
-        expect(md).toContain('_Costs are this Task\'s finished agent runs; checks are from this run. Updated by Atlas each time it pushes to this pull request._');
+        expect(md).toContain('_Costs are this Task\'s finished agent runs when Atlas pushed; writing an agent\'s memory after a run is added later, in Atlas. Checks are from this run. Updated by Atlas each time it pushes to this pull request._');
     });
 
     it('b) the total is the finished runs the table shows: a failed step counts, a step in flight does not', async () => {

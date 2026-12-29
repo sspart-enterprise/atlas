@@ -68,7 +68,7 @@ export async function runReceiptLines(run: { id: string; item_id: string | null 
                 ...checks.map((c) => `- \`${code(c.command ?? c.script_id)}\`${c.repo_name ? ` (${cell(c.repo_name)})` : ''} — ${c.verdict}`),
             );
         }
-        lines.push('', "_Costs are this Task's finished agent runs; checks are from this run. Updated by Atlas each time it pushes to this pull request._");
+        lines.push('', "_Costs are this Task's finished agent runs when Atlas pushed; writing an agent's memory after a run is added later, in Atlas. Checks are from this run. Updated by Atlas each time it pushes to this pull request._");
         return lines;
     } catch (err) {
         appLog().warn({ err, runId: run.id }, 'run receipt left out of the PR description');

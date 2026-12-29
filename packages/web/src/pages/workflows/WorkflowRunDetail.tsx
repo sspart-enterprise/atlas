@@ -212,7 +212,8 @@ function ConditionsSection({ conditions }: { conditions: IWorkflowConditionResul
 
 function StepRow({ step, onOpen }: { step: IWorkflowRunStep; onOpen: () => void }) {
     const tone = runStatusPaletteEntry(step.status);
-    const note = [step.outcome_summary, step.outcome_reason].filter(Boolean).join(' — ');
+    // Agents write these in markdown; this one-paragraph preview shows the words, not the marks.
+    const note = [step.outcome_summary, step.outcome_reason].filter(Boolean).join(' — ').replace(/\*\*|`/g, '');
     return (
         <Box
             role="button"
