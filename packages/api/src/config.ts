@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import './load-env.js';
+import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -82,5 +83,7 @@ export function assertTrialConfig(): void {
     }
 }
 
-/** The server version reported by /api/health, and the OpenAPI doc. */
-export const ATLAS_VERSION = '0.2.0';
+/** The release (root package.json): /api/health, the OpenAPI doc, About and the runner package. */
+export const ATLAS_VERSION = (
+    JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')) as { version: string }
+).version;

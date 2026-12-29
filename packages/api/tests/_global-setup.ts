@@ -83,7 +83,8 @@ async function cloneWorkerDatabases(testUrl: string, workers: number): Promise<v
 
 export default async function setup(): Promise<() => Promise<void>> {
     // The same precedence as vitest.config.ts's test.env, which the workers get.
-    const testUrl = process.env['TEST_DATABASE_URL'] ?? process.env['DATABASE_URL'] ?? DEFAULT_TEST_URL;
+    // Not DATABASE_URL: importing migrate.js loads the root .env, so that is the dev DB.
+    const testUrl = process.env['TEST_DATABASE_URL'] ?? DEFAULT_TEST_URL;
     if (!testUrl.includes('_test')) {
         // Guardrail: refuse to nuke a non-test DB by accident.
         throw new Error(

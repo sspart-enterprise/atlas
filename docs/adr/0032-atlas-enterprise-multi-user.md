@@ -5,7 +5,7 @@
 
 ## Context
 
-Atlas is a single-Owner app. The API runs on the Owner's laptop, spawns the agent CLIs and git there, and keeps credentials in columns encrypted with a machine-derived key. There are no users, sessions or roles. Sharing between people goes through the team-config git sync (ADR 0026). We now deploy Atlas for customers, cloud-hosted or on-prem, with licensed seats. The free single-user edition continues separately as `atlas-open`.
+Atlas is a single-Owner app. The API runs on the Owner's laptop, spawns the agent CLIs and git there, and keeps credentials in columns encrypted with a machine-derived key. There are no users, sessions or roles. Sharing between people goes through the team-config git sync (ADR 0026). We now deploy Atlas for customers, cloud-hosted or on-prem, with licensed seats.
 
 ## Decision
 

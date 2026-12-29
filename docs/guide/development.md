@@ -295,7 +295,7 @@ To develop Atlas:
 ```bash
 git clone <your-fork-or-this-repo>
 cd atlas
-cp .env.example .env
+cp .env.example .env   # then set ATLAS_MASTER_KEY; the file says how to generate one
 pnpm install
 pnpm doctor    # verifies Node, pnpm, Docker, and Postgres connectivity — run this first if anything later fails
 pnpm dev
