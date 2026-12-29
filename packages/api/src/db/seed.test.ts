@@ -1,4 +1,4 @@
-import { execFile, execSync } from 'node:child_process';
+import { execFile, execFileSync, execSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -184,6 +184,28 @@ describe('GUARDRAIL_SCRIPT_SEEDS — Phase 3 per-agent validators', () => {
             );
         });
     }
+
+    it.skipIf(process.platform === 'win32')("architect-spec-md judges the spec this Task wrote, not an earlier Task's", async () => {
+        const full = ['Feasibility', 'Tech stack', 'Libraries to install', 'File-level change list', 'Test scenarios', 'Performance + security'].map((h) => `## ${h}\nok\n`).join('\n');
+        const cwd = mkdtempSync(join(tmpdir(), 'spec-gate-'));
+        const sh = (cmd: string) => execFileSync('bash', ['-c', cmd], { cwd, stdio: 'pipe' });
+        const commit = (m: string) => sh(`git add specs && git -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qm ${m}`);
+        const write = (dir: string, body: string) => {
+            mkdirSync(join(cwd, 'specs', dir), { recursive: true });
+            writeFileSync(join(cwd, 'specs', dir, 'spec.md'), body);
+        };
+        const gate = () => runGate('architect-spec-md', cwd, 'ATL-1');
+        sh('git init -q -b main');
+        write('1-old', '# Old\n');
+        commit('old');
+        expect((await gate()).out).toContain('specs/1-old/spec.md');
+        write('2-new', full);
+        expect(await gate()).toEqual({ code: 0, out: '' });
+        commit('new');
+        expect(await gate()).toEqual({ code: 0, out: '' });
+        write('2-new', '## Feasibility\n');
+        expect((await gate()).out).toContain('missing section: ## Tech stack');
+    });
 
     describe.skipIf(process.platform === 'win32')("po-writer-output verifies the Task's sub-tasks via the Atlas API", () => {
         type SubTask = { id: string; title: string; acceptance_criteria: string; labels: string[] };

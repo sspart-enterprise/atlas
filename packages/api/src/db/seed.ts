@@ -490,8 +490,10 @@ exit 1
             'Verifies the architect emitted a spec.md under specs/ that carries all six required section headers.',
         sort_order: 102,
         body_sh: `#!/usr/bin/env bash
-# Architect spec.md section gate. $1 is the item id (unused; located by find).
-# Locates any specs/**/spec.md and verifies the six required section headers.
+# Architect spec.md section gate. $1 is the item id (unused).
+# Verifies the six required section headers in the spec this Task wrote: the one
+# with uncommitted changes, else the one the newest commit touched. A repo keeps
+# every earlier Task's spec too, so "any spec.md" would judge somebody else's.
 # Freshness vs .atlas/current-task.md is NOT checked: the harness rewrites
 # current-task.md when provisioning each agent's worktree (after a Path-1
 # git pull touches spec.md), which produced a deterministic race that failed
@@ -502,7 +504,9 @@ gaps=""
 n=0
 spec=""
 if [ -d specs ]; then
-    spec="$(find specs -name spec.md 2>/dev/null | head -1)"
+    spec="$(git status --porcelain -uall -- specs 2>/dev/null | cut -c4- | grep '/spec\\.md$' | head -1)"
+    [ -f "$spec" ] || spec="$(git log -1 --format= --name-only -- ':(glob)specs/**/spec.md' 2>/dev/null | head -1)"
+    [ -f "$spec" ] || spec="$(find specs -name spec.md 2>/dev/null | head -1)"
 fi
 if [ -z "$spec" ] || [ ! -f "$spec" ]; then
     n=$((n+1))
@@ -526,13 +530,18 @@ printf "architect-spec-md (%s):\\n%s" "$spec" "$gaps"
 exit 1
 `,
         body_ps1: `# Architect spec.md section gate. $args[0] is the item id (unused).
-# Locates any specs/**/spec.md and verifies the six required section headers.
+# Verifies the six required section headers in the spec this Task wrote (see body_sh).
 # Freshness vs .atlas/current-task.md is NOT checked (see body_sh for why).
 $ErrorActionPreference = 'Continue'
 $spec = $null
 if (Test-Path -LiteralPath 'specs' -PathType Container) {
-    $candidates = Get-ChildItem -Path 'specs' -Filter 'spec.md' -Recurse -File -ErrorAction SilentlyContinue
-    if ($candidates -and $candidates.Count -gt 0) { $spec = $candidates[0].FullName }
+    $candidates = @()
+    try {
+        $candidates += @(git status --porcelain -uall -- specs 2>$null | ForEach-Object { $_.Substring(3) } | Where-Object { $_ -like '*/spec.md' })
+        $candidates += @(git log -1 --format= --name-only -- ':(glob)specs/**/spec.md' 2>$null)
+    } catch { }
+    $candidates += @(Get-ChildItem -Path 'specs' -Filter 'spec.md' -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+    $spec = $candidates | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -First 1
 }
 if ($spec -eq $null) {
     Write-Output 'architect-spec-md:'
