@@ -176,7 +176,7 @@ The customer runs these as [`docs/guide/pilot-checklist.md`](../docs/guide/pilot
 - Real Claude / Copilot / Codex / Gemini / OpenCode CLIs and their billing (every test uses fakes on purpose; Codex's and Gemini's event formats are also unverified against a live run, see section 6 and pilot P11).
 - A real Linear workspace — the client was written from Linear's documented schema (pilot P10).
 - A real SAML IdP and SCIM client (Okta, Entra ID) — mocked by `_mock-saml.ts` and `_scim-requests.ts`.
-- Windows PowerShell 5.1 setup scripts, and `scripts/bootstrap.ps1`.
+- A whole Task on a Windows runner, and `scripts/bootstrap.ps1`. CI runs the runner's own tests on Windows (setup scripts, checks, git, terminal, PowerShell script bodies).
 - Load: runner latency over a real WAN and corporate proxies, a managed Postgres's NOTIFY and connection limits, and the customer's real Task mix — in-house numbers are in section 8.
 - Real CLI login checks on each OS (Task 3's spike covers one machine, and was deferred to pilot P12): `LOGIN_CHECKS` holds only `claude: ['auth','status']` (verified on Claude Code 2.1, one machine), so the other AI CLIs read "Login not checked".
 - A customer's own runner machine with its toolchain and proxy in the env file (pilot P12).
