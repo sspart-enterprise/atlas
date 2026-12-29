@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-`atlas-runner`, the program that runs on a machine in the org: a person's laptop or an always-on shared server (Atlas Enterprise, ADR 0032, ADR 0035).
+`atlas-runner`, the program that runs on a machine in the org: a person's laptop or an always-on shared server (Atlas, ADR 0032, ADR 0035).
 It connects outbound to the Org server over one WebSocket (`/api/runners/connect`) and executes the
 jobs the server sends with **the machine's own** git, `gh`/`glab` and AI-CLI logins (a person's on a personal runner, a bot account's on a shared one): checkouts, git steps,
 Script-step commands and agent CLI runs, plus (P4) terminal PTYs relayed through the server, one-shot

@@ -99,7 +99,7 @@ test.describe('Overview + Tasks', () => {
         await expect(tab(page, new RegExp(`Tasks\\s+${ids.length}`))).toHaveAttribute('aria-selected', 'true');
         await expect(page.getByText(`Showing ${ids.length} tasks in this project`)).toBeVisible();
         for (const [id, title] of ids) {
-            const row = page.getByRole('button', { name: new RegExp(id ?? '') });
+            const row = page.getByRole('row').filter({ hasText: new RegExp(`${id}(?!\\d)`) });
             await expect(row).toContainText(title ?? '');
         }
         await expect(page.getByText('E2E linked task')).toHaveCount(0);

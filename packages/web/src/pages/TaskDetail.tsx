@@ -36,7 +36,6 @@ import { useItemAgentRuns } from '../hooks/useAgents.js';
 import { useDraftGuard } from '../hooks/useDraftGuard.js';
 import { IssueDetailShell, IssueDetailLoading } from './issues/IssueDetailShell.js';
 import { COLOR } from '../theme/colors.js';
-import { relativeTime } from '../utils/time.js';
 import { lazyNamed } from '../utils/lazyNamed.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { safeHref } from '../utils/safeHref.js';
@@ -469,8 +468,6 @@ export function TaskDetail() {
                     agentsById={agentsById}
                     ownerName={ownerName}
                     ownerAccent={ownerAccent}
-                    formatRelative={relativeTime}
-                    onRowClick={(row) => navigate(`/sub-tasks/${row.id}`)}
                     headerRight={
                         adding || !canWrite ? null : (
                             <SspartStack direction="row" spacing={0.5}>

@@ -14,7 +14,7 @@ const BUNDLED = ['shared', 'mcp'] as const;
 
 interface IPackageJson {
     name: string;
-    license?: string;
+    license: string;
     exports?: unknown;
     dependencies?: Record<string, string>;
 }
@@ -30,6 +30,7 @@ async function build(): Promise<Buffer> {
         const runner = readPkg('runner');
         const dependencies: Record<string, string> = Object.fromEntries(thirdParty(runner.dependencies));
         for (const dir of ['bin', 'src']) cpSync(join(PACKAGES, 'runner', dir), join(root, dir), { recursive: true, filter: noTests });
+        for (const file of ['LICENSE', 'NOTICE']) cpSync(join(PACKAGES, '..', file), join(root, file));
         for (const dir of BUNDLED) {
             const pkg = readPkg(dir);
             const dest = join(root, 'node_modules', '@atlas', dir);
@@ -43,7 +44,7 @@ async function build(): Promise<Buffer> {
             name: 'atlas-runner',
             version: ATLAS_VERSION,
             description: 'Runs Atlas jobs on your machine with your own git, gh and AI CLI logins.',
-            license: runner.license ?? 'UNLICENSED',
+            license: runner.license,
             type: 'module',
             bin: { 'atlas-runner': './bin/atlas-runner.mjs' },
             engines: { node: '>=22' },

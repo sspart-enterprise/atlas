@@ -2,7 +2,7 @@
 
 This page gets a contributor from a fresh clone to a running dev stack in 10–15 minutes on Windows,
 macOS or Linux, with one command on each. It moved here from the repository's `README.md`. To run
-Atlas for a team instead, see [Installing Atlas Enterprise](install.md).
+Atlas for a team instead, see [Installing Atlas](install.md).
 
 ---
 
@@ -419,7 +419,7 @@ Setup is refused once any user exists.
 
 ## Multi-device access (LAN)
 
-Atlas Enterprise signs every request in (session cookie) and accepts browser
+Atlas signs every request in (session cookie) and accepts browser
 writes only from one origin: `ATLAS_PUBLIC_URL` (dev default
 `http://localhost:4000`). To use it from another device, set
 `ATLAS_PUBLIC_URL` to the address that device opens (for example

@@ -135,7 +135,7 @@ describe('drainSink', () => {
         const sink = await testDb.selectFrom('log_sinks').select(['enabled', 'last_error']).executeTakeFirstOrThrow();
         expect(sink.enabled).toBe(false);
         expect(sink.last_error).toMatch(/^Turned off/);
-        const offRows = await testDb.selectFrom('audit_log').select(['user_id', 'detail']).where('action', '=', 'log_sink.update').execute();
+        const offRows = await testDb.selectFrom('audit_log').select(['user_id', 'detail']).where('action', '=', 'log_sink.update').orderBy('id').execute();
         expect(offRows).toEqual([{ user_id: null, detail: { enabled: false, reason: 'outbox_full' } }]);
         const notes = await testDb.selectFrom('notifications').select(['user_id', 'event_type', 'link_url', 'kind', 'external_event_key']).execute();
         expect(notes).toEqual([{ user_id: TEST_USER_ID.admin, event_type: 'log_sink.disabled', link_url: '/admin/audit', kind: 'system', external_event_key: 'log_sink.disabled' }]);
@@ -288,7 +288,7 @@ describe('sendTestEvent', () => {
             expect.objectContaining({ id: expect.stringMatching(/^test-/), action: 'log_sink.test', target_id: 's1', user_email: expect.any(String), ip: '10.0.0.9' }),
         ]);
         expect((await testDb.selectFrom('log_sinks').select('last_delivered_at').executeTakeFirstOrThrow()).last_delivered_at).toBeNull();
-        const rows = await testDb.selectFrom('audit_log').select(['action', 'detail']).where('action', '=', 'log_sink.test').execute();
+        const rows = await testDb.selectFrom('audit_log').select(['action', 'detail']).where('action', '=', 'log_sink.test').orderBy('id').execute();
         expect(rows).toEqual([{ action: 'log_sink.test', detail: { name: 's1', ok: true } }]);
     });
 

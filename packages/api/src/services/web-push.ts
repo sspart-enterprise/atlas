@@ -17,7 +17,7 @@ import { notificationLinkUrl, type IssueType } from '@atlas/shared';
 // no Owner-facing config surface needed.
 // Apple's push service rejects a VAPID JWT whose `sub` is not a reachable
 // contact (BadJwtToken); `mailto:atlas@local` worked for Chrome only.
-const VAPID_SUBJECT = 'https://github.com/sspartorg/atlas';
+const VAPID_SUBJECT = 'https://github.com/sspart-enterprise/atlas';
 
 // In-process cache: once we've loaded + bound the keys for this Node
 // process, skip the DB roundtrip on subsequent publish calls.

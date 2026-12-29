@@ -2673,7 +2673,7 @@ describe('CS7 — GET /api/cli/sessions/:id/transcript', () => {
                     transcript_jsonl: transcript,
                 })
                 .execute();
-        const exports = () => testDb.selectFrom('audit_log').select(['action', 'target_type', 'target_id', 'detail', 'user_id']).where('action', '=', 'transcript.export').execute();
+        const exports = () => testDb.selectFrom('audit_log').select(['action', 'target_type', 'target_id', 'detail', 'user_id']).where('action', '=', 'transcript.export').orderBy('id').execute();
 
         it('serves the stored transcript as terminal-<id>.jsonl and writes one transcript.export row', async () => {
             await closed('cs7-dl', TEST_USER_ID.admin, '{"type":"system"}\n{"type":"result"}\n');

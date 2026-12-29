@@ -7,7 +7,7 @@
 
 ADR 0014 decided "there is no for-each node" and listed "For-each node inside one run" under *Skipped (add when needed)*. ADR 0015 added one fan-out, the Sub-tasks step, but it works on the sub-tasks of one Task, one at a time, on one branch. A change that must reach every repo of a project (a framework upgrade, a licence header, a CI file) had no home: the Owner would create one Task per repo by hand. Real use also needed to skip a repo that does not apply, which a workflow could not express: every path through the graph ended in a delivery.
 
-The design is `docs/superpowers/specs/2026-12-08-foreach-condition-steps-design.md`. Its eleven "calls" are recorded below, as built. Where the build differs from the spec, the code wins.
+The design's eleven "calls" are recorded below, as built. Where the build differs from the spec, the code wins.
 
 ## Decision
 

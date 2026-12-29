@@ -1,4 +1,4 @@
-# Atlas Enterprise on-prem kit: Postgres + the Atlas server image.
+# Atlas on-prem kit: Postgres + the Atlas server image.
 #
 #   cp deploy/.env.example deploy/.env      # then fill in the blanks
 #   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build

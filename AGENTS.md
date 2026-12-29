@@ -33,7 +33,7 @@ Rules of engagement for any AI coding agent operating in this repo (Claude, Code
 - `exactOptionalPropertyTypes` is enabled — don't use `undefined` where a property is required.
 
 ### 6. Never commit or push audit/forensic artifacts
-- The remote `github.com/sspartorg/atlas` must never contain audit logs, forensic findings dumps, screenshots, `.har`/`.ndjson` traces, or per-run `.atlas/` files.
+- The remote `github.com/sspart-enterprise/atlas` is public. It must never contain audit logs, forensic findings dumps, screenshots, `.har`/`.ndjson` traces, or per-run `.atlas/` files.
 - Patterns that stay LOCAL ONLY: `e2e-logs/**` (except `README.md` and the empty `findings-template.md` scaffold), `docs/visual-audit/**`, `.atlas/**`, `playwright-forensic-report/**`, `test-results/**`, `verification-*.png`, loose `findings-*.md` outside the template, and any `*-screenshots/` directory.
 - `.gitignore` already covers the common cases (`e2e-logs/*`, `docs/visual-audit/`, `.atlas/`, `verification-*.png`, `playwright-forensic-report/`, `test-results/`). Before `git add`, still eyeball staged + untracked entries — anything matching the patterns above must NOT be added even if it slipped past gitignore.
 - If a finding genuinely needs to be persisted, write it as a tracked artifact (ADR under `docs/adr/`, a `.agents/` doc, or a PR description) with prose + `file:line` evidence. The fix goes in code; the rationale goes in a commit message or ADR; the raw evidence stays local.
@@ -48,7 +48,7 @@ packages/shared/    → Types, constants, status machine, Zod schemas. Zero runt
 packages/api/       → Express server, Postgres DB, all business logic, REST routes, SSE.
 packages/web/       → React UI, `@sspart/ui` components, React Router, TanStack Query.
 packages/mcp/       → MCP server (the tools AI CLIs call). See packages/mcp/AGENTS.md.
-packages/runner/    → `atlas-runner` (Atlas Enterprise): runs jobs on a user's machine over one WebSocket. Imports @atlas/shared (protocol) and @atlas/mcp only.
+packages/runner/    → `atlas-runner` (Atlas): runs jobs on a user's machine over one WebSocket. Imports @atlas/shared (protocol) and @atlas/mcp only.
 ```
 
 ### Import rules

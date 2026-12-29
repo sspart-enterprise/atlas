@@ -232,7 +232,9 @@ describe('POST /api/workflows/import', () => {
         const result = res.json() as IWorkflowImportResult;
         expect(result.installed_agents.sort()).toEqual(['agent-code-reviewer', 'agent-coder']);
         expect(result.reused_agents).toEqual([]);
-        const agents = await testDb.selectFrom('agents').select(['id', 'status', 'prompt_md']).orderBy('id').execute();
+        const agents = await testDb.selectFrom('agents').select(['id', 'status', 'prompt_md']).execute();
+        // Sorted here: how the database orders '-' and 'r' depends on its locale.
+        agents.sort((x, y) => (x.id < y.id ? -1 : 1));
         expect(agents).toEqual([
             { id: 'agent-code-reviewer', status: 'active', prompt_md: '' },
             { id: 'agent-coder', status: 'active', prompt_md: 'You write code.' },

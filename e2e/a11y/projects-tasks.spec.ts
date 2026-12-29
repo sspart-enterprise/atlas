@@ -249,7 +249,7 @@ test.describe('keyboard', () => {
         await chip.focus();
         await page.keyboard.press('Enter');
         await page.getByRole('menuitemradio', { name: 'Any' }).press('Enter');
-        await page.getByRole('button', { name: /E2E linked task/ }).focus();
+        await page.getByRole('link', { name: /E2E linked task/ }).focus();
         await page.keyboard.press('Enter');
         await expect(page).toHaveURL(/\/tasks\/ETM-1$/);
     });

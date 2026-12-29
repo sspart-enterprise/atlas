@@ -22,7 +22,7 @@ afterAll(async () => {
     await closeTestDb();
 });
 
-const audits = (action: string) => testDb.selectFrom('audit_log').selectAll().where('action', '=', action).execute();
+const audits = (action: string) => testDb.selectFrom('audit_log').selectAll().where('action', '=', action).orderBy('id').execute();
 
 describe('Admin → Users', () => {
     it('creates a local user, and audits it without the password', async () => {

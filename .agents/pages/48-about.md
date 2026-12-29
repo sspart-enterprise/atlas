@@ -13,7 +13,7 @@ The one help page, for everyone: which build this server runs (bug reports, supp
 ## UI elements
 - `PageHeader` (icon `help`, "Help & About", subtitle: what Atlas is); standard full-width wrapper.
 - **Build** card (`SettingsSection`, `FactRow` grid), values in mono:
-  - **Version** — `version` · **Release notes** → `https://github.com/sspartorg/atlas/releases/tag/v{version}` (new tab)
+  - **Version** — `version` · **Release notes** → `https://github.com/sspart-enterprise/atlas/releases/tag/v{version}` (new tab)
   - **Commit** — `commit`, `—` when the image was built without `ATLAS_BUILD_SHA`
   - **Built** — `build_date` in local time, `—` when absent
   - **Database schema** — newest applied migration, e.g. `010_personal_jira`

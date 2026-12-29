@@ -101,7 +101,7 @@ function refused(res: InjectResponse, code = 'sso_failed'): void {
 }
 
 const users = () => testDb.selectFrom('users').select(['email', 'saml_subject']).execute();
-const audits = (action: string) => testDb.selectFrom('audit_log').select(['user_id', 'detail']).where('action', '=', action).execute();
+const audits = (action: string) => testDb.selectFrom('audit_log').select(['user_id', 'detail']).where('action', '=', action).orderBy('id').execute();
 const lastReason = () => {
     const line = [...logs].reverse().find((l) => l.includes('[saml] login failed'));
     return line ? (JSON.parse(line) as { reason: string }).reason : '';

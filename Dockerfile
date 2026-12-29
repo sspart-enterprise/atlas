@@ -1,4 +1,4 @@
-# Atlas Enterprise server image: the API serves the built web
+# Atlas server image: the API serves the built web
 # bundle on one origin. TLS terminates at the customer's ingress / load
 # balancer. Required at run time: DATABASE_URL, ATLAS_PUBLIC_URL,
 # ATLAS_MASTER_KEY. Migrations run at container start. On-prem kit:

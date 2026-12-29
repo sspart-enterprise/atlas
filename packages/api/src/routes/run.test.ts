@@ -911,7 +911,7 @@ describe('GET /api/run/:id/transcript — audited export', () => {
     type Who = 'admin' | { cookie: string };
     const get = (who: Who, url: string) =>
         app.inject({ method: 'GET', url, ...(who === 'admin' ? {} : { headers: { cookie: who.cookie, origin: TEST_ORIGIN } }) });
-    const exports = () => testDb.selectFrom('audit_log').selectAll().where('action', '=', 'transcript.export').execute();
+    const exports = () => testDb.selectFrom('audit_log').selectAll().where('action', '=', 'transcript.export').orderBy('id').execute();
     let view: { cookie: string; user: { id: string } };
     let none: { cookie: string; user: { id: string } };
 

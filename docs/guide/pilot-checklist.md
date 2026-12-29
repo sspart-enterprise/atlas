@@ -1,12 +1,12 @@
-# Customer pilot checklist
+# Pilot checklist
 
-The customer's admin runs this on their own install, with their own IdP, network and one member laptop. It covers what cannot be proved in-house (`.agents/release-readiness.md`, "The last 5%"): every step below is mocked or stubbed in our tests.
+Run this on your own install, with your own IdP, network and one member laptop. It covers what our tests can only mock or stub.
 
-Fill in **Pass when** as you go. If a step fails, send us what its last column asks for. Never send a secret value, token or the master key.
+Fill in **Pass when** as you go. If a step fails, open an issue with what its last column asks for. Issues are public: never include a secret value, token, the master key or your company's data.
 
 ## P1 Real IdP
 
-| Do | Pass when | If it fails, send us |
+| Do | Pass when | If it fails, report |
 |---|---|---|
 | Configure **Admin → SSO** for your provider (`install.md` §4, Groups table). Set the Groups claim and Extra scope for your provider; set an **Admin group**; on one team set **IdP group** to a group you control. | A member signs in. A member of the admin group is an org admin. A member of the mapped group sees that team's projects after signing in, and loses them at the next sign-in after leaving the group. A person outside the allowed domains is refused. The team changes show in **Admin → Audit log** as System. | The IdP product and version; whether groups came from the ID token or userinfo; the exact error on the sign-in page; the `[oidc]` lines from the server log (no tokens). |
 | Sign in as an SSO-only admin who is in no group (the IdP sends an empty list). | They are a member now, not an admin, and they are off every mapped team. No warning is logged: an empty list is known. | The person's role and teams before and after. |
@@ -17,13 +17,13 @@ Fill in **Pass when** as you go. If a step fails, send us what its last column a
 
 ## P2 Corporate proxy
 
-| Do | Pass when | If it fails, send us |
+| Do | Pass when | If it fails, report |
 |---|---|---|
 | Run `atlas-runner run` on a laptop behind the proxy, with the server outside it. | `/runners` shows it Online for 30 minutes with no reconnect loops. A Task streams output live. A terminal stays attached for 10 minutes idle. | The runner log, and the proxy product if the WebSocket drops. |
 
 ## P3 GitHub Enterprise Server (skip on github.com)
 
-| Do | Pass when | If it fails, send us |
+| Do | Pass when | If it fails, report |
 |---|---|---|
 | Set `ATLAS_GITHUB_HOST=<host>` (bare hostname, no `https://`) in the server's environment before first boot and restart. On each runner machine run `gh auth login --hostname <host>`. | The server boots (a bad value stops it at boot: `[boot] ATLAS_GITHUB_HOST check failed, refusing to start` with `ATLAS_GITHUB_HOST must be a bare hostname`). `gh auth status` is clean for every host it lists. | The boot error, and `gh auth status` output with tokens removed. |
 | Create a service credential (PAT or GitHub App) on that host, then add a repo by its GHES URL. | The repo is accepted and clones. A `https://github.com/...` or look-alike host URL is a Generic git repo, so the GHES credential is refused on it: `<label> is a GitHub credential; github.com is a Generic git repo. Pick a Generic git credential.` (a PR link on another host: `pull_request URL must be a pull or merge request URL: https://<host>/<owner>/<repo>/pull/<number> or https://<gitlab host>/<group>/<project>/-/merge_requests/<number>`). | The exact error text. |
@@ -32,7 +32,7 @@ Fill in **Pass when** as you go. If a step fails, send us what its last column a
 
 ## P3b GitLab, Bitbucket or another git host (skip on GitHub only)
 
-| Do | Pass when | If it fails, send us |
+| Do | Pass when | If it fails, report |
 |---|---|---|
 | Set `ATLAS_GITLAB_HOST` (bare hostname; skip for gitlab.com), add a GitLab credential under **Admin → Service credentials** and a repo (nested group if you use them). | The repo clones. A GitHub credential is refused on it with `<label> is a GitHub credential; <host> is a GitLab repo. Pick a GitLab credential.` | The exact error. |
 | Run a Task on it, once with the credential on the repo (merge request over REST) and once in runner mode without it (the runner's `glab`; set `GITLAB_HOST` on the runner for self-managed). | A merge request with the run receipt in its description; a red pipeline shows its failed job names on the Task and starts the CI follow-through; merging moves the Task to `done` within one scheduler tick. | The `glab` version and its error text, or the server log's GitLab status line. |
@@ -43,7 +43,7 @@ Fill in **Pass when** as you go. If a step fails, send us what its last column a
 
 ## P4 Secrets
 
-| Do | Pass when | If it fails, send us |
+| Do | Pass when | If it fails, report |
 |---|---|---|
 | Create two org secrets. Reference one from a repo's setup script (`${variable.KEY}`), leave the other unreferenced, and have the setup script `echo` the referenced one. Run a Task. | The transcript shows neither value; the echoed secret shows `***`. | The transcript with any real value removed. |
 | On the runner, check the job the server sent (runner log at debug level, or a proxy capture). | The unreferenced secret's value is nowhere in it. | Which frame (`agent.run`, `command.run`, `terminal`) carried it. |
@@ -52,31 +52,31 @@ Fill in **Pass when** as you go. If a step fails, send us what its last column a
 
 ## P5 Real CLIs and billing
 
-| Do | Pass when | If it fails, send us |
+| Do | Pass when | If it fails, report |
 |---|---|---|
 | Run one Task with Claude Code and one with Copilot on real accounts. | The cost on the Task matches the provider's usage page for that period within 5%, or shows "unknown" where the CLI reports none (Copilot without an AI Credits line). | Both numbers, the period, and the CLI version. |
 
 ## P6 Windows
 
-| Do | Pass when | If it fails, send us |
+| Do | Pass when | If it fails, report |
 |---|---|---|
 | On a Windows runner with PowerShell 5.1, run `scripts/bootstrap.ps1`, then a Task on a repo with a `.ps1` setup script. | The Task reaches a PR. | The PowerShell error and `$PSVersionTable`. |
 
 ## P7 Load
 
-| Do | Pass when | If it fails, send us |
+| Do | Pass when | If it fails, report |
 |---|---|---|
 | Record how many runners and concurrent Tasks you expect in month one, then run that load. | Every Task reaches a PR or a named park reason. The Queue page loads in under 2 s. The server's memory is flat after an hour. | Both numbers, the server's memory graph, and the Queue page's load time. |
 
 ## P8 Golden path
 
-| Do | Pass when | If it fails, send us |
+| Do | Pass when | If it fails, report |
 |---|---|---|
 | Walk G1–G19 of `.agents/functional-checklist.md` on this install. Include G11 (set the org budget below this month's spend, then raise it), G12 (register a shared runner from the Docker image in `install.md` §6, turn shared runners on for one project, take the owner's runner offline) and G13 (the secrets in P4). Skip the git hosts (G9b, G9c), AI CLIs (G8b, G8c) and trackers (G18) you do not use; walk G15 only on a two-replica install (`install.md` §7a), G16 with P1, G17 with P9, G18 with P10, and G8c with P11. G20 (the load baseline) is ours; your load is P7. | Each row's "Pass when" holds. | The row number and what you saw instead. |
 
 ## P9 Your SIEM
 
-| Do | Pass when | If it fails, send us |
+| Do | Pass when | If it fails, report |
 |---|---|---|
 | Send the audit log to your real SIEM over a webhook, through a relay that verifies `X-Atlas-Signature` and adds the SIEM's own credentials (Splunk HEC, Datadog; `install.md` §7b). Use **Send test event**, then change a setting in Atlas. | The test event (id `test-<uuid>`) and the change are searchable in the SIEM, the change's event id equals its audit row id, and a tampered body fails the signature check at the relay. | The relay's log (no secrets), the sink's health and last error. |
 | Send to rsyslog or syslog-ng over TLS on port 6514, with your CA pasted into the sink. Raise the receiver's message size limit. | Events are searchable with the `atlas@32473` structured data, and a large event (a long `detail`) arrives whole. | The receiver's log, its size limit, the sink's last error. |
@@ -86,7 +86,7 @@ Fill in **Pass when** as you go. If a step fails, send us what its last column a
 
 Atlas's Linear client was written from Linear's documented GraphQL schema, with no workspace to try it on (ADR 0046). Use a key whose owner sees only the teams Atlas should import from.
 
-| Do | Pass when | If it fails, send us |
+| Do | Pass when | If it fails, report |
 |---|---|---|
 | L1: on the project's Trackers tab, connect a Linear personal API key. | The card shows the workspace and the key owner's names (`viewer.organization`), with no `Bearer` prefix on the key. | The card's message and the API log line (no key). |
 | L5: connect a revoked or mistyped key. | It is refused with "Linear refused this API key". | The HTTP status and the error's `extensions.code`. |
@@ -107,7 +107,7 @@ Atlas's Linear client was written from Linear's documented GraphQL schema, with 
 
 Atlas's Gemini support was read from the `@google/gemini-cli@0.68.0` package source and never run against a logged-in CLI (ADR 0047).
 
-| Do | Pass when | If it fails, send us |
+| Do | Pass when | If it fails, report |
 |---|---|---|
 | Log in to Gemini on a runner (`gemini` once, interactively, or `GEMINI_API_KEY`), then run one Task with the Gemini CLI. | The Task reaches a PR. | The run's stderr and `gemini --version`. |
 | Save that run's raw stream (`-o stream-json`). | Its events nest as ADR 0047 G4 lists (`init`, `message`, `tool_use`, `tool_result`, `result` with `stats.models`), the run detail shows the tools and the files written, and `git status` in the worktree is clean (no `.gemini/`). Send us the stream: it becomes the parser's fixture. | The saved stream (no secrets). |
@@ -123,7 +123,7 @@ Atlas's Gemini support was read from the `@google/gemini-cli@0.68.0` package sou
 
 Atlas's OpenCode support was checked against `opencode-ai@1.19.5` and a local Ollama model only (ADR 0048).
 
-| Do | Pass when | If it fails, send us |
+| Do | Pass when | If it fails, report |
 |---|---|---|
 | Log in to a hosted provider on a runner (`opencode auth login`), add its `provider/model` id in **Admin → Model registry → OpenCode**, and run one Task with OpenCode. | The Task reaches a PR; its run page shows tokens, cost `—` and the tools it called (`mcp__atlas__…` among them). | The run's stderr and `opencode --version`. |
 | Run a Task on a runner with no provider logged in. | It fails at once with `Model not found: <id>` in the step output, without prompting. | The exit code and stderr. |
@@ -133,7 +133,7 @@ Atlas's OpenCode support was checked against `opencode-ai@1.19.5` and a local Ol
 
 Atlas checks Claude Code's login with `claude auth status` (verified on Claude Code 2.1). It cannot yet tell whether Codex, Copilot or Gemini is logged in: the runner page shows **Login not checked** for those, because no status command has been verified to answer without a prompt and without logging anyone out (ADR 0049). Use a test account for the logged-out rows, never your own working login.
 
-| Do | Pass when | If it fails, send us |
+| Do | Pass when | If it fails, report |
 |---|---|---|
 | On the customer's own runner machine, put its toolchain and proxy in the env file (`~/.atlas-runner/<name>/env`, mode 600: for example `JAVA_HOME`, `HTTPS_PROXY`, a private registry token), press **Re-check** on its page, then run one Task end to end on it. | The page lists the toolchain with its version and the env-file **key names** only. The Task's setup script, build and push go through the proxy and end in a PR. No value from the env file appears anywhere in Atlas: run page, Queue, notifications, Admin → Audit log; values of 8 or more characters show as `***`. | The runner log lines that mention the env file (they name keys, never values), and the step that failed. |
 | For each AI CLI you use, run its candidate status command logged in and logged out: `claude auth status`, `codex login status`, `copilot auth status`, `gemini auth status`. | Each exits 0 logged in and non-zero logged out, prints no prompt and makes no model call. Record the exit codes and the CLI version: they fill the table in ADR 0049, and a command that passes is switched on in the next release. | The command, its exit code and output (no tokens), and `<cli> --version`, on each OS you run (macOS, Linux, Windows). |

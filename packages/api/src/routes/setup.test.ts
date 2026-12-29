@@ -112,7 +112,7 @@ describe('first-boot setup', () => {
         const user = await testDb.selectFrom('users').select(['password_hash']).executeTakeFirstOrThrow();
         expect(user.password_hash).toMatch(/^\$scrypt\$/);
 
-        const audit = await testDb.selectFrom('audit_log').select(['action', 'detail']).execute();
+        const audit = await testDb.selectFrom('audit_log').select(['action', 'detail']).orderBy('id').execute();
         expect(audit).toHaveLength(1);
         expect(audit[0]?.action).toBe('setup.complete');
         expect(JSON.stringify(audit[0]?.detail)).not.toContain('oidc-secret');
