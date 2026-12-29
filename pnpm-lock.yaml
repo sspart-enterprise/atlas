@@ -101,8 +101,8 @@ importers:
         specifier: 5.2.0
         version: 5.2.0
       '@sspart/server':
-        specifier: 0.29.0
-        version: 0.29.0(express@5.2.1)(nodemailer@10.3.1)(pg@8.22.0)(playwright-core@1.61.1)(web-push@3.6.7)(zod@4.6.7)
+        specifier: 0.30.0
+        version: 0.30.0(express@5.2.1)(nodemailer@10.3.1)(pg@8.22.0)(playwright-core@1.61.1)(web-push@3.6.7)(zod@4.6.7)
       '@xmldom/xmldom':
         specifier: 0.8.15
         version: 0.8.15
@@ -270,11 +270,11 @@ importers:
         specifier: ^9.20.0
         version: 9.20.0(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react@19.2.7))(@mui/material@9.6.0(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(@mui/system@9.6.0(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@sspart/core':
-        specifier: 0.29.0
-        version: 0.29.0(zod@4.6.7)
+        specifier: 0.30.0
+        version: 0.30.0(zod@4.6.7)
       '@sspart/ui':
-        specifier: 0.29.0
-        version: 0.29.0(9d9a6c6b36367e37e52d3decdabc884a)
+        specifier: 0.30.0
+        version: 0.30.0(9d9a6c6b36367e37e52d3decdabc884a)
       '@tanstack/react-query':
         specifier: ^5.101.2
         version: 5.101.2(react@19.2.7)
@@ -1430,16 +1430,16 @@ packages:
     resolution: {integrity: sha512-9GtWeTb763Ilr/nbRzdFidfZTBtbNEsz/BKrilgqLpKR9EqSWe9eYWDQaLIYb4PddIhwOgHuahRrX2BYATNcLQ==}
     engines: {node: '>=22.0.0'}
 
-  '@sspart/core@0.29.0':
-    resolution: {integrity: sha512-71Gaw6pgrGEnS4LcnBsUceMaAr30OM1cotHJ3kLIWpPTz+bMgI8W7l3SStgASEuXzqO/ZroReZc9nT9TcmAyzA==}
+  '@sspart/core@0.30.0':
+    resolution: {integrity: sha512-jmiRcaDfHMqchxbGC1UPhaELDIgbpOniDbTLC3K4cIlQEi83qKPIB+EtVDoIjgzi+2oPomzUZIs0oB5tW2ypaQ==}
     peerDependencies:
       zod: ^4.6.6
     peerDependenciesMeta:
       zod:
         optional: true
 
-  '@sspart/server@0.29.0':
-    resolution: {integrity: sha512-whsCADdgCNBnl03uoUBzdaaJrO90XkzkwVxZzm9MpTd72jVgChCh2VzeS9pyCytdW2D6sNB8fgrHsp/ziZLIEg==}
+  '@sspart/server@0.30.0':
+    resolution: {integrity: sha512-kKCkTbspIg9DELyCNYzmhgGi9wKIhtrst67FeDbsB2xAulRcY/bBaZ72blNqVj5XDJWt18mcvgWKGUPE+6ZF4A==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -1484,8 +1484,8 @@ packages:
       zod:
         optional: true
 
-  '@sspart/ui@0.29.0':
-    resolution: {integrity: sha512-GEuLM4yMVweWg1nLBm6u8dpBvkCd0pb8OT0Guc1r16m427zl+/8mX/N49zvg8wBOfa+hSVls/rdRk/nzzAHsXQ==}
+  '@sspart/ui@0.30.0':
+    resolution: {integrity: sha512-/DbQ2NRALNT+fsJBbo4YRaH+6cAWAsAx/UaLBMpAdA8V4OPq7TgDByz6LWOmMO9YDSXCSCnmqOnxSSy3U8Xvpw==}
     peerDependencies:
       '@emotion/react': ^11.14.0
       '@emotion/styled': ^11.14.0
@@ -5271,13 +5271,13 @@ snapshots:
       ignore: 7.0.5
       picomatch: 4.0.4
 
-  '@sspart/core@0.29.0(zod@4.6.7)':
+  '@sspart/core@0.30.0(zod@4.6.7)':
     optionalDependencies:
       zod: 4.6.7
 
-  '@sspart/server@0.29.0(express@5.2.1)(nodemailer@10.3.1)(pg@8.22.0)(playwright-core@1.61.1)(web-push@3.6.7)(zod@4.6.7)':
+  '@sspart/server@0.30.0(express@5.2.1)(nodemailer@10.3.1)(pg@8.22.0)(playwright-core@1.61.1)(web-push@3.6.7)(zod@4.6.7)':
     dependencies:
-      '@sspart/core': 0.29.0(zod@4.6.7)
+      '@sspart/core': 0.30.0(zod@4.6.7)
     optionalDependencies:
       express: 5.2.1
       nodemailer: 10.3.1
@@ -5286,12 +5286,12 @@ snapshots:
       web-push: 3.6.7
       zod: 4.6.7
 
-  '@sspart/ui@0.29.0(9d9a6c6b36367e37e52d3decdabc884a)':
+  '@sspart/ui@0.30.0(9d9a6c6b36367e37e52d3decdabc884a)':
     dependencies:
       '@emotion/react': 11.14.0(@types/react@19.2.17)(react@19.2.7)
       '@emotion/styled': 11.14.1(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react@19.2.7)
       '@mui/material': 9.6.0(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react@19.2.7))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
-      '@sspart/core': 0.29.0(zod@4.6.7)
+      '@sspart/core': 0.30.0(zod@4.6.7)
       react: 19.2.7
       react-dom: 19.2.7(react@19.2.7)
       react-window: 2.5.7(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
