@@ -131,7 +131,7 @@ ADMIN HUB (pages/AdminLayout.tsx — "Admin" header + a scrollable section tab r
   Audit log           /admin/audit
 
 FOOTER
-  "by" + the full-colour SSPART logo (moves to the top bar when collapsed) · collapse chevron
+  SSPART attribution (moves to the top bar when collapsed) · collapse chevron
 
 TOP BAR
   Account menu        avatar + display name

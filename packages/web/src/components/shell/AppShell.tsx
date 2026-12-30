@@ -225,7 +225,7 @@ export function AppShell({
             }}
             brand={
                 <SspartStack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
-                    <AtlasLogo size={26} />
+                    <AtlasLogo size={22} />
                     <SspartText weight={600}>Atlas</SspartText>
                 </SspartStack>
             }
@@ -247,12 +247,12 @@ export function AppShell({
                     {body}
                 </a>
             )}
-            navFooter={<Attribution />}
+            navFooter={<Attribution compact />}
             showThemeToggle={false}
             actions={
                 <>
                     {/* NOTICE term 1: the credit is on every page, so the top bar takes over when the sidebar cannot show it. */}
-                    {(isMobile || collapsed) && <Attribution height={22} />}
+                    {(isMobile || collapsed) && <Attribution compact />}
                     {isMobile ? (
                         <>
                             <HeaderMascot size={32} />

@@ -25,15 +25,19 @@ describe('AtlasLogo', () => {
         expect(img).toBeInTheDocument();
     });
 
-    it('shows the colour mark on light and on dark', () => {
-        for (const mode of ['light', 'dark'] as const) {
-            const { unmount } = render(
-                <SspartThemeProvider mode={mode} persist={false}>
-                    <AtlasLogo />
-                </SspartThemeProvider>
-            );
-            expect(screen.getByRole('img')).toHaveAttribute('src', '/atlas.svg');
-            unmount();
-        }
+    it('uses dark-mode image src by default (light mode default)', () => {
+        renderWithProviders(<AtlasLogo />);
+        const img = screen.getByRole('img') as HTMLImageElement;
+        // Default mode is light, so uses atlas_dark.png
+        expect(img.src).toContain('atlas_dark.png');
+    });
+
+    it('uses the light mark on a dark theme', () => {
+        render(
+            <SspartThemeProvider mode="dark" persist={false}>
+                <AtlasLogo />
+            </SspartThemeProvider>
+        );
+        expect(screen.getByRole('img')).toHaveAttribute('src', '/atlas.png');
     });
 });

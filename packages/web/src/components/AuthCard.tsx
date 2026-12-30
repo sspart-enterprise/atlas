@@ -41,7 +41,7 @@ export function AuthCard({
                     maxWidth: width
                 }}>
                 <SspartStack spacing={0.5} sx={{ mb: 1.5 }}>
-                    <AtlasLogo size={40} />
+                    <AtlasLogo size={32} />
                     <SspartText variant='h4' as='h1'>
                         {title}
                     </SspartText>
@@ -56,7 +56,7 @@ export function AuthCard({
                 </SspartStack>
                 {children}
             </SspartCard>
-            <Attribution prefix='Atlas, by' height={32} />
+            <Attribution />
             <Box sx={{ maxWidth: width }}>
                 <LegalNotice align='center' />
             </Box>

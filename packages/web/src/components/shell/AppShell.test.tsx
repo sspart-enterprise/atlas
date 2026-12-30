@@ -123,7 +123,7 @@ describe('AppShell', () => {
         if (phone) window.matchMedia = (query) => ({ ...matchMedia(query), matches: query.includes('max-width') });
         try {
             renderWithProviders(<Shell />);
-            expect(await screen.findAllByRole('link', { name: 'by SSPART' })).toHaveLength(1);
+            expect(await screen.findAllByRole('link', { name: 'Built by SSPART' })).toHaveLength(1);
         } finally {
             mobile = false;
             window.matchMedia = matchMedia;

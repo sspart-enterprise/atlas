@@ -200,7 +200,7 @@ export function About() {
                 <Box sx={GRID_SX}>
                     <FactRow label="Made by">
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-                            <Attribution prefix={null} height={36} />
+                            <Attribution prefix={null} />
                             <ExternalLink href="mailto:sspart.org@gmail.com">
                                 sspart.org@gmail.com
                             </ExternalLink>

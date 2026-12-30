@@ -4,39 +4,50 @@ import Box from '@mui/material/Box';
 import { useSspartMode } from '@sspart/ui/theme';
 import { COLOR } from '../theme/colors.js';
 
-const RATIO = 689.25 / 277.5;
+const LINK_SX = {
+    display: 'inline-flex',
+    alignItems: 'center',
+    flexShrink: 0,
+    typography: 'caption',
+    color: COLOR.text.secondary,
+    textDecoration: 'none',
+    '&:hover': { color: COLOR.text.primary },
+    '@media (pointer: coarse)': { minHeight: 44 },
+} as const;
 
-/** "by SSPART", linked. Part of the attribution the licence asks to keep (NOTICE). */
-export function Attribution({ prefix = 'by', height = 26 }: { prefix?: string | null; height?: number }) {
+/**
+ * "Built by SSPART", linked. Part of the attribution the licence asks to keep (NOTICE).
+ *
+ * The artwork is SSPART's own, unchanged: never redraw or recolour it. Its brand rules set the sizes: the full
+ * logo is at least 120px wide, so tight places (`compact`) show the shark icon with the name beside it.
+ */
+export function Attribution({ compact = false, prefix = 'Built by' }: { compact?: boolean; prefix?: string | null }) {
     const { mode } = useSspartMode();
+    const suffix = mode === 'dark' ? '-dark.svg' : '.svg';
     return (
         <Box
             component="a"
             href="https://sspart-enterprise.com"
             target="_blank"
             rel="noopener"
-            sx={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 0.75,
-                flexShrink: 0,
-                typography: 'caption',
-                color: COLOR.text.secondary,
-                textDecoration: 'none',
-                '&:hover': { color: COLOR.text.primary },
-                '@media (pointer: coarse)': { minHeight: 44 },
-            }}
+            sx={{ ...LINK_SX, gap: compact ? 1 : 2 }}
         >
-            {prefix}
-            {/* The full-colour shark, drawn for each background. @sspart/ui has only an all-white one for dark. */}
-            <Box
-                component="img"
-                src={mode === 'dark' ? '/sspart-dark.svg' : '/sspart.svg'}
-                alt="SSPART"
-                width={Math.round(height * RATIO)}
-                height={height}
-                sx={{ display: 'block' }}
-            />
+            {compact ? (
+                <>
+                    <Box component="img" src={`/sspart-icon${suffix}`} alt="" sx={{ display: 'block', width: { xs: 28, sm: 36 }, height: 'auto', aspectRatio: '295.5 / 277.5' }} />
+                    <Box component="span" sx={{ lineHeight: 1.25 }}>
+                        {prefix}{' '}
+                        <Box component="span" sx={{ display: 'block', typography: 'body2', lineHeight: 1.25, fontWeight: 700, color: COLOR.text.primary }}>
+                            SSPART
+                        </Box>
+                    </Box>
+                </>
+            ) : (
+                <>
+                    {prefix}
+                    <Box component="img" src={`/sspart${suffix}`} alt="SSPART" width={132} height={52} sx={{ display: 'block', objectFit: 'contain' }} />
+                </>
+            )}
         </Box>
     );
 }

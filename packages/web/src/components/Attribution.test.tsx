@@ -7,15 +7,18 @@ import { Attribution } from './Attribution.js';
 
 describe('Attribution', () => {
     it.each([
-        ['light', '/sspart.svg'],
-        ['dark', '/sspart-dark.svg'],
-    ] as const)('links to SSPART with the logo made for %s', (mode, src) => {
+        ['light', false, '/sspart.svg'],
+        ['dark', false, '/sspart-dark.svg'],
+        ['light', true, '/sspart-icon.svg'],
+        ['dark', true, '/sspart-icon-dark.svg'],
+    ] as const)('links to SSPART with the artwork made for %s (compact: %s)', (mode, compact, src) => {
         render(
             <SspartThemeProvider mode={mode} persist={false}>
-                <Attribution />
+                <Attribution compact={compact} />
             </SspartThemeProvider>
         );
-        expect(screen.getByRole('link', { name: 'by SSPART' })).toHaveAttribute('href', 'https://sspart-enterprise.com');
-        expect(screen.getByRole('img', { name: 'SSPART' })).toHaveAttribute('src', src);
+        const link = screen.getByRole('link', { name: 'Built by SSPART' });
+        expect(link).toHaveAttribute('href', 'https://sspart-enterprise.com');
+        expect(link.querySelector('img')).toHaveAttribute('src', src);
     });
 });
