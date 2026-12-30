@@ -1009,7 +1009,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ````
 
-### @sspart/core 0.28.0 (MIT); @sspart/server 0.28.0 (MIT); @sspart/ui 0.28.0 (MIT)
+### @sspart/core 0.31.0 (MIT); @sspart/server 0.31.0 (MIT); @sspart/ui 0.31.0 (MIT)
 
 ````text
 MIT License
@@ -3201,7 +3201,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ````
 
-### hono 4.13.23 (MIT)
+### hono 4.13.28 (MIT)
 
 ````text
 MIT License
@@ -7422,7 +7422,7 @@ Apache License
    limitations under the License.
 ````
 
-### ws 8.21.0 (MIT)
+### ws 8.23.4 (MIT)
 
 ````text
 Copyright (c) 2011 Einar Otto Stangvik <einaros@gmail.com>
