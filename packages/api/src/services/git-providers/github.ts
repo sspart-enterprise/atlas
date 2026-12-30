@@ -47,7 +47,7 @@ export const github: GitProvider = {
             // CI reading stays as it was.
             return rest && { ...rest, ci: rest.state === 'open' && rest.headSha ? await fetchGithubCi(url, rest.headSha, token) : null };
         },
-        readViaRunner: async (runnerId, url) => (await links()).fetchGithubPrViaRunner(runnerId, url),
+        readViaRunner: async (runnerId, url, identity) => (await links()).fetchGithubPrViaRunner(runnerId, url, identity),
         open: (opts) => openPullRequest(opts),
         runnerWire: {},
         cli: 'gh',

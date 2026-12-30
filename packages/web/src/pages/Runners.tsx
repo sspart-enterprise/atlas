@@ -3,6 +3,7 @@
 import { Suspense, useState } from 'react';
 import Box from '@mui/material/Box';
 import type { IRunner } from '@atlas/shared';
+import { GitIdentityCard } from '../components/GitIdentityCard.js';
 import { ConfirmActionModal } from '../components/ConfirmActionModal.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { RUNNER_INSTALL_COMMANDS_ID, RunnerInstallCommands, runnerInstallLines } from '../components/RunnerInstallCommands.js';
@@ -303,6 +304,11 @@ export function Runners({ scope = 'mine' }: { scope?: 'mine' | 'all' }) {
             {runners.length === 0 && <NoRunners scope={scope} />}
             {runners.length > 0 && (
                 <RunnersTable runners={runners} scope={scope} />
+            )}
+            {scope === 'mine' && runners.length > 0 && (
+                <Box sx={{ mt: 1.5 }}>
+                    <GitIdentityCard />
+                </Box>
             )}
         </Box>
     );

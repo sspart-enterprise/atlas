@@ -47,6 +47,7 @@ function caps(over: Partial<IRunnerCapabilities> = {}): IRunnerCapabilities {
         env_keys: ['HTTPS_PROXY', 'JAVA_HOME'],
         env_file: '/home/alice/.atlas-runner/laptop/env',
         probed_at: T1,
+        git_identities: [],
         ...over,
     };
 }
@@ -190,7 +191,7 @@ describe('RunnerDetail (W11 Task 10)', () => {
     });
 
     it('an old capability row (probed_at "") says to restart with the new version', async () => {
-        renderPage(detail({ capabilities: caps({ probed_at: '' }) }));
+        renderPage(detail({ capabilities: caps({ probed_at: '', git_identities: [] }) }));
         expect(await screen.findByText('Not reported: start this runner once with the new version')).toBeInTheDocument();
     });
 

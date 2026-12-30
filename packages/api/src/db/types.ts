@@ -1551,6 +1551,7 @@ export interface DB {
     cli_session_subagents: CliSessionSubagentsTable;
     runners: RunnersTable;
     runner_checkouts: RunnerCheckoutsTable;
+    user_git_identities: UserGitIdentitiesTable;
     runner_jobs: RunnerJobsTable;
     budgets: BudgetsTable;
     eval_scorecards: EvalScorecardsTable;
@@ -1716,6 +1717,14 @@ export interface RunnersTable {
     /** Migration 023 — the API replica holding the runner's socket, and the runner process on it. */
     connected_replica: StrN;
     connected_instance: StrN;
+}
+
+/** Migration 005 (ADR 0066). */
+export interface UserGitIdentitiesTable {
+    id: string;
+    user_id: string;
+    project_id: StrN;
+    identity: StrN;
 }
 
 export interface RunnerCheckoutsTable {

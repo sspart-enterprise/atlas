@@ -30,7 +30,7 @@ export function caps(over: Partial<IRunnerCapabilities> = {}): IRunnerCapabiliti
         tools: {},
         env_keys: [],
         env_file: '',
-        probed_at: new Date().toISOString(),
+        probed_at: new Date().toISOString(), git_identities: [],
         ...over,
     };
 }
@@ -91,7 +91,7 @@ export async function connectRunner(token: string, capabilities: IRunnerCapabili
                 runner.runnerId = m.runner_id;
                 resolve();
             } else if (m.type === 'refused') reject(new Error(`runner refused: ${m.message}`));
-            else if (m.type === 'probe') send({ type: 'capabilities', capabilities: { ...runner.capabilities, probed_at: new Date().toISOString() } });
+            else if (m.type === 'probe') send({ type: 'capabilities', capabilities: { ...runner.capabilities, probed_at: new Date().toISOString(), git_identities: [] } });
             else if (m.type === 'job.start') {
                 runner.jobs.push({ job_type: m.job_type, payload: m.payload });
                 const p = m.payload as { op?: string };

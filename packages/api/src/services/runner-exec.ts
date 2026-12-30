@@ -27,6 +27,7 @@ import { environmentSecretsService } from './environment-secrets.js';
 import { projectEnvFileService, repoEnvFileService } from './project-env-file.js';
 import { redactSecretValues, setupScriptFor } from './project-setup-runner.js';
 import { failureHint, RUNNER_WAIT } from './failure-hints.js';
+import { gitIdentityFor, takesIdentity } from './git-identities.js';
 
 // The engine's git and script steps for a run pinned to a runner.
 // Each wrapper names the run's repos and branch; the runner derives the
@@ -51,14 +52,34 @@ export interface IRunRef {
     setup_done?: boolean;
 }
 
-export function toRunnerRepo(repo: IProjectRepo): IRunnerRepo {
+/**
+ * The repo as a job on `runnerId` names it, with the git identity to use there (ADR 0066): the
+ * runner owner's choice for the repo's project; on a shared runner, that of `forUser`, whose work it is.
+ */
+export async function toRunnerRepo(repo: IProjectRepo, runnerId: string, forUser: string | null = null): Promise<IRunnerRepo> {
+    const runner = await db.selectFrom('runners').select('user_id').where('id', '=', runnerId).executeTakeFirst();
+    const identity = (await takesIdentity(repo.git_url)) ? await gitIdentityFor(runner?.user_id ?? forUser, repo.project_id) : null;
     // A repo with no remote (the agent-test sample) is cloned from its server path: same machine only.
-    return { id: repo.id, name: repo.name, url: repo.git_url || repo.git_path, default_branch: repo.default_branch?.trim() || 'main' };
+    return { id: repo.id, name: repo.name, url: repo.git_url || repo.git_path, default_branch: repo.default_branch?.trim() || 'main', identity };
+}
+
+/** Whose work a run is: the same person dispatch picked its runner for. */
+async function runUser(run: IRunRef): Promise<string | null> {
+    const row = await db
+        .selectFrom('workflow_runs as r')
+        .innerJoin('workflows as w', 'w.id', 'r.workflow_id')
+        .leftJoin('items as i', 'i.id', 'r.item_id')
+        .select(['i.owner_user_id', 'r.started_by_user_id', 'w.run_as_user_id'])
+        .where('r.id', '=', run.id)
+        .executeTakeFirst();
+    return row?.owner_user_id ?? row?.started_by_user_id ?? row?.run_as_user_id ?? null;
 }
 
 export async function checkoutRef(run: IRunRef): Promise<{ ref: IRunnerCheckoutRef; repos: IProjectRepo[] }> {
     const { repos } = await runRepos({ project_id: run.project_id, item_id: run.item_id, branch: run.branch });
-    return { ref: { run_id: run.id, repos: repos.map((r) => toRunnerRepo(r.repo)), branch: run.branch ?? '' }, repos: repos.map((r) => r.repo) };
+    const user = await runUser(run);
+    const wire = await Promise.all(repos.map((r) => toRunnerRepo(r.repo, runnerOf(run), user)));
+    return { ref: { run_id: run.id, repos: wire, branch: run.branch ?? '' }, repos: repos.map((r) => r.repo) };
 }
 
 function runnerOf(run: IRunRef): string {
@@ -199,6 +220,14 @@ async function prLogins(projectId: string | null, repoIds: string[] | null): Pro
     );
 }
 
+/** The git identity a Task's GitHub repos need on their runner; null when it has none or the machine's login is chosen. */
+async function fitIdentity(userId: string | null, projectId: string | null, repoIds: string[] | null): Promise<string | null> {
+    const identity = projectId ? await gitIdentityFor(userId, projectId) : null;
+    if (!identity || !projectId) return null;
+    const repos = await projectReposService.forTask({ project_id: projectId, repo_ids: repoIds ?? [] });
+    return (await Promise.all(repos.map((r) => takesIdentity(r.git_url)))).includes(true) ? identity : null;
+}
+
 /**
  * What `max_parallel_jobs` limits: the workflow runs running on the runner.
  * Top-level runs and For-each children (`foreach_child`, each with its own runner and
@@ -218,6 +247,8 @@ export type FitWorkflow = { graph: IWorkflowGraph; raises_pr: boolean; push_code
  * when `projectId` allows them, that carries the workflow's labels, has the
  * CLIs its agents need (plus a logged-in `gh`/`glab` for the Task's repos when
  * it raises a PR) and a free slot. The owner's runner wins over a shared one, then fewest live runs.
+ * `identityProjectId`: a manual project run passes no `projectId` (it never
+ * goes to a shared runner) but still works as its project's git identity.
  * Otherwise the reason the Task waits: a capable but busy runner wins over
  * anything missing, since the Task starts as soon as it frees up.
  */
@@ -226,6 +257,7 @@ export async function runnerFit(
     workflow: FitWorkflow,
     projectId: string | null,
     repoIds: string[] | null = null,
+    identityProjectId: string | null = projectId,
 ): Promise<{ runner_id: string } | { reason: string }> {
     const online = onlineRunnerIds();
     const project = projectId
@@ -251,6 +283,7 @@ export async function runnerFit(
         ? (await db.selectFrom('agents').select('cli').where('id', 'in', agentIds).execute()).map((a) => a.cli as AgentCli)
         : [];
     const dialects: Array<CliDialect | 'ollama'> = [...new Set(clis.map((c) => (c === 'ollama' ? 'ollama' : CLI_DIALECT[c])))];
+    const identity = await fitIdentity(userId, identityProjectId, repoIds);
     const logins = workflow.raises_pr && workflow.push_code ? await prLogins(projectId, repoIds) : new Set<PrCli>();
     // "no runner labelled X" names the labels no candidate carries, when there are any.
     const nowhere = workflow.runner_labels.filter((l) => !rows.some((r) => r.labels.includes(l)));
@@ -265,11 +298,13 @@ export async function runnerFit(
         // Own keys only: `constructor` is a valid tool name, and a tool that printed no version ('') is still present.
         const tool = requiredTools.find((t) => !Object.hasOwn(caps.tools, t));
         if (tool) return [2, RUNNER_WAIT.tool(tool)];
+        if (identity && !caps.git_identities.some((i) => i.name === identity)) return [3, RUNNER_WAIT.identity(identity)];
         if (caps.simulated) return null;
         const cli = dialects.find((d) => !caps[d]);
-        if (cli) return [3, RUNNER_WAIT.cli(cli)];
-        const login = PR_CLIS.find((c) => logins.has(c) && !caps.logged_in[c]);
-        return login ? [4, RUNNER_WAIT[login]] : null;
+        if (cli) return [4, RUNNER_WAIT.cli(cli)];
+        // An identity signs `gh` in by itself; the program must still be there.
+        const login = PR_CLIS.find((c) => logins.has(c) && !(c === 'gh' && identity ? caps.gh : caps.logged_in[c]));
+        return login ? [5, RUNNER_WAIT[login]] : null;
     };
     const lacks = rows.map(missing);
     const reasons = lacks.map((l) => l?.[1] ?? null);

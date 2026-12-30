@@ -72,6 +72,7 @@ const TRUNCATE_TABLES = [
     'teams',
     // Enterprise P3 — runner_jobs references workflow/agent runs and terminals.
     'runner_jobs',
+    'user_git_identities',
     'runner_checkouts',
     'runners',
     // ADR 0014 — listed explicitly for the same reason as cli_sessions.

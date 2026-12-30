@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -73,6 +73,18 @@ describe('atlas-runner CLI', () => {
         expect(configured.stdout).toContain('enter code  WXYZ-0000');
         const config = JSON.parse(readFileSync(join(root, 'home', 'cli-box', 'config.json'), 'utf8')) as { token: string; proxy_port: number };
         expect(config).toMatchObject({ token: 'atrn_cli', proxy_port: 0 });
+
+        // Its identities are kept in the same file, survive a re-configure, and are listed and removed by name.
+        const file = join(root, 'home', 'cli-box', 'config.json');
+        writeFileSync(file, JSON.stringify({ ...config, git_identities: [{ name: 'acme-bot', type: 'app', folder: '/bots/acme' }] }));
+        await cli('configure', '--url', base, '--name', 'cli-box', '--workspace', join(root, 'ws'), '--proxy-port', '0');
+        expect((await cli('identity', 'list', '--name', 'cli-box')).stdout).toBe('acme-bot  bot, /bots/acme\n');
+        const bad = await cli('identity', 'add', '--name', 'cli-box', '--bot', join(root, 'nowhere'));
+        expect(bad).toMatchObject({ code: 1, stderr: `the folder ${join(root, 'nowhere')} does not exist on this runner\n` });
+        expect((await cli('identity', 'add', '--name', 'cli-box')).code).toBe(1);
+        expect((await cli('identity', 'remove', '--name', 'cli-box', '--as', 'other')).code).toBe(1);
+        expect((await cli('identity', 'remove', '--name', 'cli-box', '--as', 'acme-bot')).code).toBe(0);
+        expect((await cli('identity', 'list', '--name', 'cli-box')).stdout).toContain('No git identities');
 
         const run = await cli('run', '--name', 'cli-box');
         expect(run.code).toBe(1);

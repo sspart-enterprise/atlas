@@ -2897,6 +2897,7 @@ export type FailureHintKind =
     | 'cli_not_logged_in'
     | 'tool_missing'
     | 'runner_labels'
+    | 'git_identity'
     | 'credential_rejected'
     | 'credential_sso'
     | 'github_app'

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 
 // The runner's env file (ADR 0049): `~/.atlas-runner/<name>/env`, KEY=VALUE per line,
@@ -85,24 +86,44 @@ let longestForm = 0;
 export function setEnvFile(f: IEnvFile): void {
     current = f;
     for (const [k, v] of Object.entries(f.env)) {
-        if (!masked(k, v)) continue;
-        // Agent lines are stream-json and transcripts JSONL, so a value with `\` or `"` shows escaped;
-        // a proxy URL with credentials can show percent-encoded (F10).
-        forms.add(v);
-        forms.add(JSON.stringify(v).slice(1, -1));
-        forms.add(encodeURIComponent(v));
+        if (masked(k, v)) addForms(v);
     }
+    sortForms();
+}
+
+function addForms(v: string): void {
+    // Agent lines are stream-json and transcripts JSONL, so a value with `\` or `"` shows escaped;
+    // a proxy URL with credentials can show percent-encoded (F10).
+    forms.add(v);
+    forms.add(JSON.stringify(v).slice(1, -1));
+    forms.add(encodeURIComponent(v));
+}
+
+function sortForms(): void {
     maskForms = [...forms].sort((a, b) => b.length - a.length);
     longestForm = maskForms[0]?.length ?? 0;
+}
+
+/** Masks a secret that is not in the env file (a git identity's token) in everything the runner reports. */
+export function maskSecret(value: string): void {
+    addForms(value);
+    sortForms();
+}
+
+/** The git identity of the job being run (`git-identity.ts`); every spawn inside the job gets it. */
+const jobIdentity = new AsyncLocalStorage<Record<string, string>>();
+
+export function withIdentityEnv<T>(env: Record<string, string>, fn: () => T): T {
+    return jobIdentity.run(env, fn);
 }
 
 export function envFile(): IEnvFile {
     return current;
 }
 
-/** Precedence, lowest first: `base` (the runner's own env, or command.run's allowlist), the env file, Atlas's own variables. */
+/** Precedence, lowest first: `base` (the runner's own env, or command.run's allowlist), the env file, the job's git identity, Atlas's own variables. */
 export function withJobEnv(base: NodeJS.ProcessEnv, atlas: Record<string, string> = {}): NodeJS.ProcessEnv {
-    return { ...base, ...current.env, ...atlas };
+    return { ...base, ...current.env, ...jobIdentity.getStore(), ...atlas };
 }
 
 /** The longest masked form: a stream cut mid-line keeps this minus one characters back (F11). */

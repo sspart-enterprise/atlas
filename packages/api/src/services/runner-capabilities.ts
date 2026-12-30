@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
-import type { IRunnerCapabilities } from '@atlas/shared';
+import type { IRunnerCapabilities, IRunnerGitIdentity } from '@atlas/shared';
 
 // A leaf on purpose: `runners.ts` and `runner-rpc.ts` both read it, and runner-rpc → principal → runners is a cycle.
 
@@ -46,5 +46,8 @@ export function normalizeCapabilities(raw: unknown): IRunnerCapabilities | null 
         env_keys: strings(c.env_keys),
         env_file: typeof c.env_file === 'string' ? c.env_file : '',
         probed_at: typeof c.probed_at === 'string' ? c.probed_at : '',
+        git_identities: Array.isArray(c.git_identities)
+            ? c.git_identities.filter((i: Partial<IRunnerGitIdentity> | null) => typeof i?.name === 'string' && (i.type === 'app' || i.type === 'gh')).map(({ name, type }) => ({ name, type }))
+            : [],
     };
 }

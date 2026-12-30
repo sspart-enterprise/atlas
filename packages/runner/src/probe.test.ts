@@ -79,6 +79,7 @@ describe('probeCapabilities', () => {
             tools: {},
             env_keys: [],
             env_file: '',
+            git_identities: [],
             probed_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
         });
         expect(h.calls.every((c) => c.verbatim === (realPlatform === 'win32'))).toBe(true);

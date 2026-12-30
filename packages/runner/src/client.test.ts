@@ -16,7 +16,7 @@ vi.mock('./probe.js', () => ({
         probe.calls.push(ai);
         // A test can hold a probe open to see a second Re-check join it.
         if (probe.gate) await probe.gate;
-        return { git: true, gh: false, glab: false, claude: false, copilot: false, ollama: false, codex: false, gemini: false, opencode: false, versions: {}, logged_in: { gh: null, glab: null, claude: null, codex: null, copilot: null, gemini: null, opencode: null }, simulated: !ai, arch: 'x64', tools: { node: 'v22' }, env_keys: [], env_file: '', probed_at: new Date().toISOString() };
+        return { git: true, gh: false, glab: false, claude: false, copilot: false, ollama: false, codex: false, gemini: false, opencode: false, versions: {}, logged_in: { gh: null, glab: null, claude: null, codex: null, copilot: null, gemini: null, opencode: null }, simulated: !ai, arch: 'x64', tools: { node: 'v22' }, env_keys: [], env_file: '', probed_at: new Date().toISOString(), git_identities: [] };
     },
 }));
 
@@ -25,7 +25,7 @@ const { startRunner, RUNNER_VERSION } = await import('./client.js');
 const root = mkdtempSync(join(tmpdir(), 'atlas-runner-client-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-const CAPS: IRunnerCapabilities = { git: true, gh: false, glab: false, claude: false, copilot: false, ollama: false, codex: false, gemini: false, opencode: false, versions: {}, logged_in: { gh: null, glab: null, claude: null, codex: null, copilot: null, gemini: null, opencode: null }, simulated: true, arch: 'x64', tools: {}, env_keys: [], env_file: '', probed_at: '' };
+const CAPS: IRunnerCapabilities = { git: true, gh: false, glab: false, claude: false, copilot: false, ollama: false, codex: false, gemini: false, opencode: false, versions: {}, logged_in: { gh: null, glab: null, claude: null, codex: null, copilot: null, gemini: null, opencode: null }, simulated: true, arch: 'x64', tools: {}, env_keys: [], env_file: '', probed_at: '', git_identities: [] };
 
 // ── A minimal RFC 6455 server: enough of the Org server's side of /api/runners/connect ──
 

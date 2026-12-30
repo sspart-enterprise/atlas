@@ -58,7 +58,7 @@ describe('atlas-runner configure', () => {
         answers = [{ status: 'pending' }, { status: 'approved', runner_id: 'r-1', token: 'atrn_secret', name: 'laptop' }];
         const lines: string[] = [];
         const config = await configureRunner({ url: `${base}//`, name: 'laptop', workspace: 'rel-ws', intervalMs: 5, clis: { claude: false, copilot: false }, log: (l) => lines.push(l) });
-        expect(config).toEqual({ url: base, name: 'laptop', runner_id: 'r-1', token: 'atrn_secret', workspace: resolve('rel-ws'), proxy_port: expect.any(Number) });
+        expect(config).toEqual({ url: base, name: 'laptop', runner_id: 'r-1', token: 'atrn_secret', workspace: resolve('rel-ws'), proxy_port: expect.any(Number), git_identities: [] });
         expect(config.proxy_port).toBeGreaterThanOrEqual(4510);
         expect(lines[0]).toBe(`Open ${base}/runners/connect and enter code  ABCD-1234`);
         expect(lines.at(-2)).toMatch(/real AI CLIs .*ATLAS_AI_ENABLED=false/);

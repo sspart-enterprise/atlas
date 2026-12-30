@@ -10,10 +10,26 @@ import type { IWorkflowExtract, IWorkflowHttp, WorkflowRunStatus } from '../work
 import type { ActionResult } from '../workflows/actions.js';
 
 /** Bumped on an incompatible change; the server refuses a runner whose major differs. */
-export const RUNNER_PROTOCOL_VERSION = 7;
+export const RUNNER_PROTOCOL_VERSION = 8;
 
 /** Toolchains every runner probes (`<tool> --version`); `ATLAS_RUNNER_TOOLS` adds more on the machine. */
 export const RUNNER_PROBED_TOOLS = ['node', 'pnpm', 'npm', 'python3', 'java', 'go', 'dotnet', 'docker', 'make'] as const;
+
+/** A GitHub identity set up on a runner (ADR 0066). Its key folder or login stays on that machine. */
+export interface IRunnerGitIdentity {
+    name: string;
+    /** `app`: a GitHub App bot; `gh`: one of the machine's `gh` logins. */
+    type: 'app' | 'gh';
+}
+
+/**
+ * `GET /api/me/git-identities`: which identity a person's work uses. A null identity is the
+ * machine's own git and `gh` login; a project missing from `projects` uses the default.
+ */
+export interface IGitIdentityChoices {
+    default: string | null;
+    projects: Record<string, string | null>;
+}
 
 /** What a runner found on its machine (`hello`). */
 export interface IRunnerCapabilities {
@@ -49,6 +65,8 @@ export interface IRunnerCapabilities {
     env_file: string;
     /** When the runner last probed (ISO); '' for a row stored by an older runner. */
     probed_at: string;
+    /** Names and types only. */
+    git_identities: IRunnerGitIdentity[];
 }
 
 export type RunnerStatus = 'online' | 'offline';
@@ -162,6 +180,8 @@ export interface IRunnerRepo {
     /** Clone source: the remote URL, or a local path for a repo with no remote. */
     url: string;
     default_branch: string;
+    /** The runner's git identity to work on this repo as; null: the machine's own login. */
+    identity?: string | null;
 }
 
 /** Every job about a run's checkout names its repos and branch; the runner derives the folders. */
@@ -341,7 +361,7 @@ export type ILocalRpcPayload =
      * `gh pr view <url> --json <fields>` with the user's own `gh` login (a repo with no server credential).
      * `provider: 'gitlab'`: the MR and its failed jobs through `glab api`, as `{ mr, failed_jobs }`.
      */
-    | { op: 'gh.prView'; url: string; fields: string[]; provider?: 'gitlab' };
+    | { op: 'gh.prView'; url: string; fields: string[]; provider?: 'gitlab'; identity?: string | null };
 
 export type ILocalRpcResult =
     | { path: string; parent: string | null; entries: IFsEntry[] }

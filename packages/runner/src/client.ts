@@ -23,9 +23,10 @@ import {
 } from '@atlas/shared';
 import { runAgent } from './agent-run.js';
 import { runCommand } from './command.js';
-import { runnerDir } from './config.js';
+import { runnerDir, type IGitIdentity } from './config.js';
 import { envFile, maskEnvText, maskEnvValues, maskJobResult, readEnvFile, setEnvFile } from './env-file.js';
 import { gitOp, prepareCheckout } from './git.js';
+import { withJobIdentity } from './git-identity.js';
 import { startMcpProxy, type IMcpProxy } from './mcp-proxy.js';
 import { probeCapabilities } from './probe.js';
 import { localRpc, systemOpener, type Opener } from './local-rpc.js';
@@ -52,6 +53,8 @@ export interface IStartRunnerOptions {
     /** Skips probing the machine (tests). */
     capabilities?: IRunnerCapabilities;
     log?: (line: string) => void;
+    /** Read at start and on every Re-check, so an identity added meanwhile counts. */
+    gitIdentities?: () => IGitIdentity[];
     /** Opens a folder in the file browser (Reveal); tests record the call instead. */
     opener?: Opener;
 }
@@ -106,10 +109,13 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
         setEnvFile(f);
     };
     loadEnv();
-    const probe = async () => {
-        if (!opts.capabilities) return probeCapabilities(aiEnabled);
+    let identities: IGitIdentity[] = [];
+    const probe = async (): Promise<IRunnerCapabilities> => {
+        identities = opts.gitIdentities?.() ?? [];
+        const git_identities = identities.map(({ name, type }) => ({ name, type }));
+        if (!opts.capabilities) return { ...(await probeCapabilities(aiEnabled)), git_identities };
         const f = envFile();
-        return { ...opts.capabilities, env_keys: f.keys, env_file: f.path, probed_at: new Date().toISOString() };
+        return { ...opts.capabilities, env_keys: f.keys, env_file: f.path, probed_at: new Date().toISOString(), git_identities };
     };
     // Sent in every hello; a `probe` from the server replaces it.
     let capabilities = await probe();
@@ -244,7 +250,7 @@ export async function startRunner(opts: IStartRunnerOptions): Promise<IRunnerHan
         const controller = new AbortController();
         jobs.set(jobId, { controller });
         log(`[job] ${type} ${jobId}`);
-        void execute(type, payload, jobId, controller.signal)
+        void withJobIdentity(identities, type, payload, () => execute(type, payload, jobId, controller.signal))
             .then(
                 (result): RunnerToServer => ({ type: 'job.result', job_id: jobId, ok: true, result }),
                 (err: unknown): RunnerToServer => ({ type: 'job.result', job_id: jobId, ok: false, error: (err as Error).message ?? String(err) }),

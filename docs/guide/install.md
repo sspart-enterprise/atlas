@@ -360,6 +360,14 @@ atlas-runner configure --url https://atlas.acme.com
   literal: no `$VAR` expansion (write a `PATH` as the full list of absolute folders), and no
   `# comment` after a value. Edit the file,
   then press **Re-check** on the runner's page; no restart needed (ADR 0049).
+- **Git identities**: a runner can work on GitHub as someone other than the machine's own login: a
+  GitHub App bot, or another of the machine's `gh` logins. `configure` asks for them; later, run
+  `atlas-runner identity add --name laptop --bot ~/bots/acme` (a folder with `app-config.json`
+  holding the App's `id`, and its one `.pem` key) or `--gh <login>`, then press **Re-check** on the
+  runner's page. Choose who your Tasks work as under **My runners** (your default) or a project's
+  **Setup** tab. The choice is yours alone. Keys stay on the machine; Atlas sees only names. If the
+  folder or login is gone, the job fails and says so; it never uses another login. github.com only
+  (ADR 0066).
 - The runner reports the toolchains it finds (`node`, `pnpm`, `npm`, `python3`, `java`, `go`,
   `dotnet`, `docker`, `make`). To report more, start it with `ATLAS_RUNNER_TOOLS`, a
   comma-separated list of lowercase names, e.g. `ATLAS_RUNNER_TOOLS=terraform,kubectl atlas-runner run --name laptop`.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { IRunnerCapabilities } from '@atlas/shared';
@@ -24,12 +24,12 @@ function caps(over: Partial<IRunnerCapabilities>, loggedIn: Partial<IRunnerCapab
     return {
         git: true, gh: true, glab: false, claude: false, copilot: false, ollama: false, codex: false, gemini: false, opencode: false,
         versions: {}, logged_in: { gh: true, glab: null, claude: null, ...loggedIn }, simulated: true, arch: process.arch,
-        tools: {}, env_keys: [], env_file: '', probed_at: '', ...over,
+        tools: {}, env_keys: [], env_file: '', probed_at: '', git_identities: [], ...over,
     } as IRunnerCapabilities;
 }
 
 /** Scripted answers in order; every question and log line recorded. */
-function harness(answers: string[], probe: IRunnerCapabilities, tokenStatus = 200, jira = true) {
+function harness(answers: string[], probe: IRunnerCapabilities, tokenStatus = 200, jira = true, identities: string[] = []) {
     const questions: string[] = [];
     const lines: string[] = [];
     const shCalls: Array<{ cmd: string; args: string[]; opts?: { input?: string; interactive?: boolean } }> = [];
@@ -48,6 +48,7 @@ function harness(answers: string[], probe: IRunnerCapabilities, tokenStatus = 20
     });
     const deps: IWizardDeps = {
         ask: async (q) => {
+            if (q.startsWith("Add a bot's key folder")) return identities.shift() ?? '';
             questions.push(q);
             const a = answers.shift();
             if (a === undefined) throw new Error(`unexpected question: ${q}`);
@@ -69,6 +70,10 @@ function harness(answers: string[], probe: IRunnerCapabilities, tokenStatus = 20
             return config;
         },
         start,
+        identity: async (i) => {
+            if ('login' in i && i.login === 'nobody') throw new Error('gh is not logged in as nobody');
+            return 'folder' in i ? { name: 'acme-bot', type: 'app', folder: i.folder } : { name: i.login, type: 'gh', login: i.login };
+        },
         fetch: fetchFn as unknown as typeof fetch,
     };
     return { deps, questions, lines, shCalls, configured, start };
@@ -147,6 +152,16 @@ describe('interactive atlas-runner configure', () => {
         expect(h.shCalls).toEqual([{ cmd: 'gh', args: ['auth', 'login'], opts: { interactive: true } }]);
         expect(h.start).toHaveBeenCalledWith('desk');
     });
+
+    it('adds bots and gh logins, and asks again after one that does not work', async () => {
+        const h = harness(['', 'n'], caps({ git: false }), 200, true, ['nobody', '~/bots/acme', 'ada', '']);
+        await runWizard({ url: 'http://atlas.test', name: 'desk', workspace: join(root, 'ws-id'), proxyPort: 0 }, h.deps);
+        expect(h.lines).toContain('✗ gh is not logged in as nobody');
+        expect(h.configured[0]?.gitIdentities).toEqual([
+            { name: 'acme-bot', type: 'app', folder: join(homedir(), 'bots', 'acme') },
+            { name: 'ada', type: 'gh', login: 'ada' },
+        ]);
+    });
 });
 
 describe('interactive configure: the less common answers', () => {
@@ -158,6 +173,7 @@ describe('interactive configure: the less common answers', () => {
         const start = vi.fn(async () => undefined);
         const d: IWizardDeps = {
             ask: async (q) => {
+                if (q.startsWith("Add a bot's key folder")) return '';
                 questions.push(q);
                 const a = answers.shift();
                 if (a === undefined) throw new Error(`unexpected question: ${q}`);
@@ -172,6 +188,9 @@ describe('interactive configure: the less common answers', () => {
                 return { url: opts.url, name: opts.name, runner_id: 'r2', token: 'atrn_y', workspace: opts.workspace, proxy_port: opts.proxyPort ?? 4510 };
             },
             start,
+            identity: async () => {
+                throw new Error('not asked');
+            },
             fetch: (async (input: string | URL | Request) => fetchFn(String(input))) as typeof fetch,
         };
         return { d, questions, lines, configured, start };

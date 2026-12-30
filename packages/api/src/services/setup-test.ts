@@ -56,7 +56,7 @@ export async function startSetupTest(user: { id: string }, projectId: string, re
     void callRunner<IRepoOpResult>(
         rid,
         'repo.op',
-        { op: 'setupTest', test_id: testId, repo: toRunnerRepo(repo), setup: s.script, redact: s.referenced },
+        { op: 'setupTest', test_id: testId, repo: await toRunnerRepo(repo, rid), setup: s.script, redact: s.referenced },
         {
             timeoutMs,
             onEvent: (stream, lines) => {

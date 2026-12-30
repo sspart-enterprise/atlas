@@ -2,9 +2,9 @@
 // Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { homedir, hostname } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { IRunnerCapabilities } from '@atlas/shared';
-import { runnerDir, type IRunnerConfig } from './config.js';
+import { runnerDir, type IGitIdentity, type IRunnerConfig } from './config.js';
 import type { IConfigureOptions } from './configure.js';
 import { ENV_KEY_RE } from './env-file.js';
 
@@ -17,6 +17,7 @@ export interface IWizardFlags {
     name?: string | undefined;
     workspace?: string | undefined;
     proxyPort?: number | undefined;
+    gitIdentities?: IGitIdentity[] | undefined;
 }
 
 export interface IShResult {
@@ -34,6 +35,8 @@ export interface IWizardDeps {
     configure: (opts: IConfigureOptions) => Promise<IRunnerConfig>;
     /** The same code path as `atlas-runner run`. */
     start: (name: string) => Promise<void>;
+    /** Checks a git identity against GitHub. */
+    identity: (input: { folder: string } | { login: string }) => Promise<IGitIdentity>;
     fetch?: typeof fetch;
 }
 
@@ -138,6 +141,21 @@ export async function runWizard(flags: IWizardFlags, deps: IWizardDeps): Promise
         bad('No AI CLI found (claude, copilot, codex, gemini or opencode).', 'install Claude Code (npm i -g @anthropic-ai/claude-code), then run `claude auth login`.');
     }
 
+    // A bot folder is a path; anything else is a gh login.
+    const gitIdentities = [...(flags.gitIdentities ?? [])];
+    log('\nGitHub identities this machine may work as. In Atlas you choose one per project; keys stay here.');
+    for (;;) {
+        const answer = await ask("Add a bot's key folder or a gh login (blank to finish): ");
+        if (!answer) break;
+        try {
+            const added = await deps.identity(/[\\/~]/.test(answer) ? { folder: resolve(expandHome(answer)) } : { login: answer });
+            gitIdentities.push(added);
+            ok(`Git identity ${added.name}`);
+        } catch (err) {
+            log(`✗ ${(err as Error).message}`);
+        }
+    }
+
     const vars: string[] = [];
     for (;;) {
         const line = await ask('Add a machine-only variable (KEY=VALUE, blank to finish): ');
@@ -158,6 +176,7 @@ export async function runWizard(flags: IWizardFlags, deps: IWizardDeps): Promise
         name,
         workspace,
         ...(proxyPort !== undefined ? { proxyPort } : {}),
+        gitIdentities,
         log: (l) => log(l.startsWith('Open ') ? `\n    ${l}\n` : l),
     });
 

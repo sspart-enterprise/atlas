@@ -754,17 +754,17 @@ describe('atlas-runner process ↔ API (runner mode)', () => {
 
     // ── ADR 0059: protocol 7, step.exec, For-each children on the runner ──────
 
-    it('speaks runner protocol 7: the registered runner is online, and a protocol 6 runner is told to update', async () => {
-        expect(RUNNER_PROTOCOL_VERSION).toBe(7);
+    it('speaks runner protocol 8: the registered runner is online, and a protocol 7 runner is told to update', async () => {
+        expect(RUNNER_PROTOCOL_VERSION).toBe(8);
         expect(isRunnerOnline(a.runnerId)).toBe(true);
         const ws = new WebSocket(`${url.replace(/^http/, 'ws')}/api/runners/connect`, { headers: { Authorization: `Bearer ${a.token}` } } as unknown as string[]);
         const got: string[] = [];
         const closed = new Promise<number>((resolve) => (ws.onclose = (ev) => resolve(ev.code)));
         ws.onmessage = (ev) => got.push(String(ev.data));
-        ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', version: '0.6.0', protocol: 6, instance: 'old', os: 'linux', hostname: 'h', workspace_path: '/w', capabilities: {}, live_jobs: [], live_sessions: [] }));
+        ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', version: '0.6.0', protocol: 7, instance: 'old', os: 'linux', hostname: 'h', workspace_path: '/w', capabilities: {}, live_jobs: [], live_sessions: [] }));
         expect(await closed).toBe(RUNNER_CLOSE.refused);
         expect(JSON.parse(got[0] ?? '{}')).toMatchObject({ type: 'refused', reason: 'version' });
-        expect(got[0]).toContain('this server speaks runner protocol 7, yours speaks 6');
+        expect(got[0]).toContain('this server speaks runner protocol 8, yours speaks 7');
         expect(isRunnerOnline(a.runnerId)).toBe(true);
     });
 

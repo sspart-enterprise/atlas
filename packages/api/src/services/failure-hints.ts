@@ -24,6 +24,7 @@ export const RUNNER_WAIT = {
     cli: (name: string) => `missing CLI ${name}`,
     labels: (missing: string[]) => `no runner labelled ${missing.join(', ')}`,
     tool: (name: string) => `missing tool ${name}`,
+    identity: (name: string) => `no runner with git identity ${name}`,
 } as const;
 
 export interface IHintContext {
@@ -185,6 +186,19 @@ const RULES: Rule[] = [
         const m = t.match(/^no runner labelled (.+)/);
         return m ? hint('runner_labels', `${ctx.ownerless ? 'No shared runner' : 'No runner of yours'} has the label ${m[1]}`, "Add the label on your runner's page, or remove it from the workflow.", null, parts(ctx).open) : null;
     },
+    // `RUNNER_WAIT.identity`, and the runner's own refusal (`git-identity.ts`); before the git host rules, which its reason can match.
+    (t, ctx) => {
+        const m = t.match(/^no runner with git identity (\S+)|Git identity "([^"]+)" cannot be used/);
+        if (!m) return null;
+        const p = parts(ctx);
+        return hint(
+            'git_identity',
+            `${p.subject} cannot use the git identity ${m[1] ?? m[2]}`,
+            "Set it up on that machine with the command below, then press Re-check on the runner's page. Or choose another identity in the project's Setup tab.",
+            `atlas-runner identity add --name ${p.runner?.name ?? '<runner>'} --bot <folder>`,
+            p.open,
+        );
+    },
     // budgets.ts `budgetBlock`: the reason as given (first line only).
     (t, ctx) => {
         const m = t.match(/^Over budget: .*/);
@@ -334,6 +348,8 @@ export function hintForOthers(h: IFailureHint, who: string | null): IFailureHint
             return generic(h.message.replace(RUNNER_SUBJECT, theirs).replace(/ have no /, ' has no '), `${they} install it on that machine.`);
         case 'tool_missing':
             return generic(h.message.replace(RUNNER_SUBJECT, theirs).replace(/ have no /, ' has no '), `${they} install it on that machine or put it on PATH in the runner's env file.`);
+        case 'git_identity':
+            return generic(h.message.replace(RUNNER_SUBJECT, theirs), `${they} set it up on that machine.`);
         case 'cli_not_logged_in':
             return generic(h.message.replace(RUNNER_SUBJECT, theirs), `${they} log in on that machine.`);
         case 'runner_labels':

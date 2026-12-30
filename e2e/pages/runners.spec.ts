@@ -45,7 +45,7 @@ test.describe('My runners', () => {
                     os: 'linux',
                     hostname: 'e2e-box',
                     workspace_path: '/tmp/e2e-runner',
-                    capabilities: { claude: true, copilot: false, ollama: true, codex: false, gemini: false, gh: true, glab: false, git: true, versions: {}, logged_in: { gh: true, glab: null, claude: null, codex: null, copilot: null, gemini: null }, simulated: false, arch: 'x64', tools: {}, env_keys: [], env_file: '', probed_at: '' },
+                    capabilities: { claude: true, copilot: false, ollama: true, codex: false, gemini: false, gh: true, glab: false, git: true, versions: {}, logged_in: { gh: true, glab: null, claude: null, codex: null, copilot: null, gemini: null }, simulated: false, arch: 'x64', tools: {}, env_keys: [], env_file: '', probed_at: '', git_identities: [] },
                     live_jobs: [],
                     live_sessions: [],
                 }),

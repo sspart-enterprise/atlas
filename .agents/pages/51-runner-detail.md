@@ -15,6 +15,7 @@ What one runner has on its machine (AI CLIs and their logins, toolchains, env-fi
 ## UI elements
 - **Breadcrumb**: `My runners › <name>` for the owner, `All runners › <name>` for an admin who does not own it.
 - **Header**: `h1` (`PAGE_TITLE_SX`, `dns` glyph) with the runner name · status chip (Online / Offline / Revoked) · **Re-check** (outlined, hidden while offline) → `POST /api/runners/:id/probe` (a 409 shows an alert) · **Edit labels** (owner only, not revoked; admins edit on `/admin/runners`).
+- **Git identities** (after AI CLIs, ADR 0066): a chip per identity (`<name> · bot` or `<name> · GitHub login`), or "None: jobs use this machine's own git and GitHub login.", with the `atlas-runner identity add` command. Read only: they are set up on the machine.
 - **Machine**: OS `<os> · <arch>`, Hostname, Runner version, Workspace (mono), Tasks at once, Last seen, Last checked (`toLocaleString(probed_at)`).
 - **AI CLIs** table: Claude Code, Codex, Copilot, Gemini, OpenCode, GitHub CLI, GitLab CLI · Version (or "Not found") · Login: "Logged in", "Not logged in. On this machine run `<command>`" (the login line comes from the response's `cli_commands`, the server's table, F3), "Login not checked" (`null`), "—" when the CLI is not installed.
 - **Toolchains**: each of `RUNNER_PROBED_TOOLS`, then extras the runner reported, with the version line ("Found" when the tool printed none; present means an own key of `tools`, as dispatch checks) or "Not found". Footnote: "Add more with `ATLAS_RUNNER_TOOLS=terraform,kubectl` when you start the runner."

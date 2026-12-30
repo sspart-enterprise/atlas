@@ -51,8 +51,8 @@ export interface IRemoteCreate {
     initialPrompt: string | null;
 }
 
-function sessionRef(sessionId: string, repo: IProjectRepo, branch: string): IRunnerCheckoutRef {
-    return { run_id: sessionId, repos: [toRunnerRepo(repo)], branch };
+async function sessionRef(runnerId: string, sessionId: string, repo: IProjectRepo, branch: string): Promise<IRunnerCheckoutRef> {
+    return { run_id: sessionId, repos: [await toRunnerRepo(repo, runnerId)], branch };
 }
 
 async function idleMs(userId: string): Promise<number> {
@@ -87,7 +87,7 @@ async function staging(projectId: string, itemId: string | null, itemType: ItemT
 /** POST /api/cli/sessions on the caller's runner. */
 export async function createSessionOnRunner(reply: Reply, c: IRemoteCreate): Promise<Reply> {
     const runnerId = await userRunner(c.userId, c.runnerId);
-    const ref = sessionRef(c.sessionId, c.repo, c.branch);
+    const ref = await sessionRef(runnerId, c.sessionId, c.repo, c.branch);
     let prepared: ICheckoutPrepareResult;
     try {
         prepared = await callRunner<ICheckoutPrepareResult>(runnerId, 'checkout.prepare', { ...ref, push_upstream: false, commit_message: null });
@@ -247,7 +247,7 @@ export async function resumeOnRunner(reply: Reply, session: ICliSession & { runn
                 cli: session.cli,
                 model: session.model,
                 cli_session_id: session.claude_session_id,
-                checkout: repo && session.worktree_branch ? sessionRef(session.id, repo, session.worktree_branch) : null,
+                checkout: repo && session.worktree_branch ? await sessionRef(session.runner_id, session.id, repo, session.worktree_branch) : null,
                 folder: repo ? null : session.worktree_path,
                 bundle,
                 setup: [],
@@ -273,7 +273,7 @@ export async function withSessionGit<T>(session: ICliSession & { runner_id: stri
     if (!isRunnerOnline(session.runner_id)) throw await runnerOfflineError(session.runner_id);
     const repo = session.repo_id ? await projectReposService.get(session.repo_id) : null;
     if (!repo || !session.worktree_branch) return fn();
-    return withRemoteGit(remoteGit(session.runner_id, sessionRef(session.id, repo, session.worktree_branch), repo.id, session.id), fn);
+    return withRemoteGit(remoteGit(session.runner_id, await sessionRef(session.runner_id, session.id, repo, session.worktree_branch), repo.id, session.id), fn);
 }
 
 async function killAndIngest(session: ICliSession & { runner_id: string }): Promise<void> {
@@ -326,7 +326,7 @@ export async function stopOnRunner(
         return reply.status(400).send({ error: 'commit_message required when files_to_stage is non-empty', kind: 'validation_error' });
     }
     const branch = session.worktree_branch;
-    const ref = sessionRef(session.id, repo, branch);
+    const ref = await sessionRef(session.runner_id, session.id, repo, branch);
     const git = remoteGit(session.runner_id, ref, repo.id, session.id);
     let transcript: string | null = null;
     try {

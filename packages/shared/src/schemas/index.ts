@@ -1603,6 +1603,11 @@ export const UpdateRunnerSchema = z
     .strict();
 export type UpdateRunnerInput = z.infer<typeof UpdateRunnerSchema>;
 
+export const GitIdentityNameSchema = /* @__PURE__ */ z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, 'Letters, digits, dot, dash and underscore only');
+
+/** `PUT /api/me/git-identities[/:projectId]`; null: the machine's own login. */
+export const SetGitIdentitySchema = /* @__PURE__ */ z.object({ identity: GitIdentityNameSchema.nullable() }).strict();
+
 /** `POST /api/projects/:id/repos/:repoId/setup-test`: absent `runner_id` picks the caller's runner. */
 export const SetupTestSchema = /* @__PURE__ */ z.object({ runner_id: z.string().min(1).optional() }).strict();
 

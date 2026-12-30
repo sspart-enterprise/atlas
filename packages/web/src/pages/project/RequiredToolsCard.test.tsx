@@ -15,7 +15,7 @@ const BASE = 'http://localhost:3000/api';
 const CAPS: IRunnerCapabilities = {
     claude: true, copilot: false, ollama: false, codex: false, gemini: false, opencode: false, gh: true, glab: false, git: true,
     versions: {}, logged_in: { gh: true, glab: null, claude: null, codex: null, copilot: null, gemini: null, opencode: null },
-    simulated: false, arch: 'x64', tools: {}, env_keys: [], env_file: '', probed_at: '',
+    simulated: false, arch: 'x64', tools: {}, env_keys: [], env_file: '', probed_at: '', git_identities: [],
 };
 
 function runner(id: string, name: string, tools: Record<string, string> | null, over: Partial<IRunner> = {}): IRunner {
