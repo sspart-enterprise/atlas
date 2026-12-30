@@ -108,7 +108,8 @@ describe('atlas-runner configure', () => {
     });
 
     it('fails on a denial, an expiry, a server error and a code that runs out', async () => {
-        const opts = { url: base, name: 'n', workspace: root, intervalMs: 1, log: () => undefined };
+        // No CLIs: the approved case below would write to the real ~/.claude.json.
+        const opts = { url: base, name: 'n', workspace: root, intervalMs: 1, clis: { claude: false, copilot: false }, log: () => undefined };
         answers = [{ status: 'denied' }];
         await expect(configureRunner(opts)).rejects.toThrow('The connection was denied in the browser.');
         answers = [{ status: 'expired' }];
