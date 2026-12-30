@@ -27,14 +27,14 @@ use over a network.
    a. this NOTICE file, and the copyright and licence notices in the source
       code;
    b. where the work has an interactive user interface, the attribution
-      "by SSPART", with the SSPART logo and a working link to
+      "from SSPART", with the SSPART logo and a working link to
       https://sspart-enterprise.com, as part of the Appropriate Legal Notices
       the work displays. In Atlas, those notices are the Help & About page, the
       menu entry that opens it, and the legal notice on the pages shown before
       sign-in; and
    c. the same attribution on every page where Atlas itself shows it, on every
-      screen size: the sidebar, the top bar on phones and when the sidebar is
-      collapsed, and the sign-in, setup and password pages.
+      screen size: the sign-in, setup and password pages, and the Help & About
+      page.
 
    Do not remove, hide, cover or disable an attribution, and do not make it
    illegible. You may restyle or move it, as long as it stays legible and is

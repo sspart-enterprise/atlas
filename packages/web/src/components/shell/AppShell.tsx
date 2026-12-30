@@ -2,18 +2,21 @@
 // Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import { useState, type MouseEvent, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import Box from '@mui/material/Box';
+import { SspartTooltip } from '@sspart/ui/feedback';
+import { SspartIcon } from '@sspart/ui/icon';
 import { SspartAppShell, type ShellNavGroup } from '@sspart/ui/shell';
-import { SspartStack, SspartText } from '@sspart/ui/layout';
+import { SspartText } from '@sspart/ui/layout';
 import type { SidenavCounts } from '../../api/types.js';
 import { useCurrentUser, useLogout } from '../../hooks/useAuth.js';
 import { useConfirmLeave } from '../../hooks/useDraftGuard.js';
 import { useIsMobile } from '../../hooks/useIsMobile.js';
 import { useSidenavCounts } from '../../hooks/useSidenavCounts.js';
+import { COLOR } from '../../theme/colors.js';
 import { iconFor } from '../../theme/icons.js';
 import { prefetchRoute } from '../../utils/prefetchRoute.js';
 import { AtlasLogo } from '../AtlasLogo.js';
 import { HeaderMascot } from '../HeaderMascot.js';
-import { Attribution } from '../Attribution.js';
 import { HeaderStatus } from './HeaderStatus.js';
 import { usePageTitle } from './PageTitleContext.js';
 
@@ -111,7 +114,6 @@ const NAV_GROUPS: NavGroup[] = [
             { key: 'reminders', icon: 'alarm', label: 'Reminders', path: '/reminders' },
             { key: 'runners', icon: 'dns', label: 'My runners', path: '/runners' },
             { key: 'guardrails', icon: 'shield', label: 'Guard-rails', path: '/guardrails' },
-            { key: 'settings', icon: 'settings', label: 'Preferences', path: '/settings' },
         ],
     },
 ];
@@ -123,7 +125,12 @@ const ADMIN_NAV_ITEM: NavItem = {
     label: 'Admin',
     path: '/admin',
 };
-// Always the last row, below Admin for admins.
+const SETTINGS_NAV_ITEM: NavItem = {
+    key: 'settings',
+    icon: 'settings',
+    label: 'Preferences',
+    path: '/settings',
+};
 const ABOUT_NAV_ITEM: NavItem = {
     key: 'about',
     icon: 'help',
@@ -134,8 +141,29 @@ const withTail = (tail: NavItem[]): NavGroup[] =>
     NAV_GROUPS.map((g) =>
         g.group === 'Alerts & Admin' ? { ...g, items: [...g.items, ...tail] } : g
     );
-const MEMBER_GROUPS = withTail([ABOUT_NAV_ITEM]);
-const ADMIN_GROUPS = withTail([ADMIN_NAV_ITEM, ABOUT_NAV_ITEM]);
+// The last rows, in this order.
+const MEMBER_GROUPS = withTail([SETTINGS_NAV_ITEM, ABOUT_NAV_ITEM]);
+const ADMIN_GROUPS = withTail([SETTINGS_NAV_ITEM, ADMIN_NAV_ITEM, ABOUT_NAV_ITEM]);
+
+// These two sit at the foot of the open sidebar, beside the collapse button, where they never scroll away. The rail
+// and the phone drawer have no such place, so there they are rows of the list.
+const FOOT_ITEMS = [SETTINGS_NAV_ITEM, ABOUT_NAV_ITEM];
+const withoutFoot = (groups: NavGroup[]): NavGroup[] =>
+    groups.map((g) => ({ ...g, items: g.items.filter((i) => !FOOT_ITEMS.includes(i)) }));
+
+const FOOT_LINK_SX = {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 1.25,
+    height: 36,
+    borderRadius: 1,
+    typography: 'body2',
+    color: COLOR.text.secondary,
+    textDecoration: 'none',
+    '&:hover': { color: COLOR.text.primary, background: COLOR.neutral.bg },
+    '&[aria-current]': { color: COLOR.brand.text, background: COLOR.brand.bg },
+    '&:focus-visible': { outline: `2px solid ${COLOR.brand.mark}`, outlineOffset: -2 },
+} as const;
 
 // Per browser, like the theme mode: a layout convenience, not an account setting.
 const COLLAPSED_KEY = 'atlas.sidenavCollapsed';
@@ -208,6 +236,18 @@ export function AppShell({
     const groups = user?.org_role === 'admin' ? ADMIN_GROUPS : MEMBER_GROUPS;
     const active = activeKey(pathname, groups);
     const go = (path: string) => confirmLeave(() => navigate(path));
+    const footed = !isMobile && !collapsed;
+    const linkProps = (id: string, href: string) => ({
+        'data-testid': `nav-item-${id}`,
+        href,
+        'aria-current': active === id ? ('page' as const) : undefined,
+        onPointerEnter: () => prefetchRoute(id),
+        onClick: (e: MouseEvent) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+            e.preventDefault();
+            go(href);
+        },
+    });
 
     return (
         <SspartAppShell
@@ -224,35 +264,79 @@ export function AppShell({
                 setCollapsed(next);
             }}
             brand={
-                <SspartStack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
-                    <AtlasLogo size={22} />
-                    <SspartText weight={600}>Atlas</SspartText>
-                </SspartStack>
-            }
-            title={<Title />}
-            nav={toShell(groups, useSidenavCounts())}
-            {...(active ? { activeId: active } : {})}
-            renderLink={(item, body) => (
-                <a
-                    data-testid={`nav-item-${item.id}`}
-                    href={item.href}
-                    aria-current={active === item.id ? 'page' : undefined}
-                    onPointerEnter={() => prefetchRoute(item.id)}
-                    onClick={(e: MouseEvent) => {
-                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                        e.preventDefault();
-                        go(item.href);
+                <Box
+                    // Plain in the phone drawer: the library would leave the drawer open, and Dashboard is the row below.
+                    {...(!isMobile && {
+                        component: 'a',
+                        ...linkProps('dashboard', '/'),
+                        'data-testid': 'brand-home',
+                        'aria-label': 'Atlas home',
+                        'aria-current': undefined,
+                    })}
+                    sx={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 1.25,
+                        borderRadius: 1,
+                        color: 'inherit',
+                        textDecoration: 'none',
+                        '&:focus-visible': { outline: `2px solid ${COLOR.brand.mark}`, outlineOffset: 4 },
                     }}
                 >
-                    {body}
-                </a>
-            )}
-            navFooter={<Attribution compact />}
+                    <AtlasLogo size={22} />
+                    <SspartText weight={600}>Atlas</SspartText>
+                </Box>
+            }
+            title={
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
+                    <Box
+                        component="a"
+                        {...linkProps('dashboard', '/')}
+                        data-testid="brand-home"
+                        aria-label="Atlas home"
+                        aria-current={undefined}
+                        sx={{
+                            display: 'grid',
+                            placeItems: 'center',
+                            flexShrink: 0,
+                            minHeight: 44,
+                            borderRadius: 1,
+                            '&:focus-visible': { outline: `2px solid ${COLOR.brand.mark}` },
+                        }}
+                    >
+                        <AtlasLogo size={24} />
+                    </Box>
+                    <Box sx={{ minWidth: 0 }}>
+                        <Title />
+                    </Box>
+                </Box>
+            }
+            nav={toShell(footed ? withoutFoot(groups) : groups, useSidenavCounts())}
+            {...(active ? { activeId: active } : {})}
+            renderLink={(item, body) => <a {...linkProps(item.id, item.href)}>{body}</a>}
+            {...(footed && {
+                navFooter: (
+                    <Box component="nav" aria-label="Preferences and help" sx={{ display: 'flex', gap: 0.5, ml: -1 }}>
+                        <Box component="a" {...linkProps('settings', '/settings')} sx={{ ...FOOT_LINK_SX, flex: 1, px: 1 }}>
+                            <SspartIcon name={iconFor('settings')} size={18} />
+                            Preferences
+                        </Box>
+                        <SspartTooltip title="Help & About">
+                            <Box
+                                component="a"
+                                {...linkProps('about', '/about')}
+                                aria-label="Help & About"
+                                sx={{ ...FOOT_LINK_SX, width: 36, justifyContent: 'center' }}
+                            >
+                                <SspartIcon name={iconFor('help')} size={18} />
+                            </Box>
+                        </SspartTooltip>
+                    </Box>
+                ),
+            })}
             showThemeToggle={false}
             actions={
                 <>
-                    {/* NOTICE term 1: the credit is on every page, so the top bar takes over when the sidebar cannot show it. */}
-                    {(isMobile || collapsed) && <Attribution compact />}
                     {isMobile ? (
                         <>
                             <HeaderMascot size={32} />
