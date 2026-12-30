@@ -136,13 +136,13 @@ async function sweep(page: Page, url: string) {
     expect(summary, `${url}\n${summary.join('\n')}`).toEqual([]);
 }
 
-/** NOTICE term 1: "by SSPART" is on the page, uncovered, without opening a menu. */
+/** NOTICE term 1: the SSPART logo with its name is on the page, uncovered: the pages before sign-in, and Help & About. */
 async function expectCredit(page: Page, url: string) {
     const desktop = page.viewportSize()!;
     for (const size of [desktop, { width: 360, height: 740 }, { width: 820, height: 1180 }]) {
         await page.setViewportSize(size);
-        const credit = page.getByRole('link', { name: /by SSPART$/ });
-        // Retried as a whole: a resize moves the credit between the sidebar and the top bar.
+        const credit = page.getByRole('link', { name: 'from SSPART' });
+        // Retried as a whole: a resize moves the page about.
         await expect(async () => {
             await expect(credit).toHaveCount(1);
             const shown = await credit.evaluate((el: HTMLAnchorElement) => {
@@ -178,7 +178,7 @@ for (const mode of ['light', 'dark'] as const) {
                 }
                 await setThemeMode(page, mode);
                 await sweep(page, r.url(ids));
-                await expectCredit(page, r.url(ids));
+                if (r.pattern === '/about') await expectCredit(page, r.url(ids));
             });
         }
     });

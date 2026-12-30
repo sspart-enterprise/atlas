@@ -32,7 +32,6 @@ function DirtyDraft() {
     return null;
 }
 
-const navIds = () => screen.getAllByTestId(/^nav-item-/);
 
 const Shell = () => (
     <PageTitleProvider>
@@ -68,22 +67,31 @@ describe('AppShell', () => {
         expect(await screen.findByTestId('nav-item-admin')).toHaveAttribute('aria-current', 'page');
     });
 
-    it('shows Help & About to everyone, as the last row (below Admin for admins)', async () => {
+    it('keeps Preferences and Help & About at the foot of the open sidebar, for everyone', async () => {
+        countsMock.mockReturnValue({});
+        server.use(http.get('http://localhost:3000/api/auth/me', () => HttpResponse.json(makeUser({ org_role: 'member' }))));
+        renderWithProviders(<Shell />, { initialEntries: ['/about'] });
+        const foot = within(screen.getByRole('navigation', { name: 'Preferences and help' }));
+        expect(foot.getByRole('link', { name: 'Preferences' })).toHaveAttribute('href', '/settings');
+        const about = foot.getByRole('link', { name: 'Help & About' });
+        expect(about).toHaveAttribute('aria-current', 'page');
+        // Once each: not in the list as well.
+        expect(screen.getAllByTestId('nav-item-settings')).toHaveLength(1);
+        expect(screen.getAllByTestId('nav-item-about')).toHaveLength(1);
+        navigateSpy.mockClear();
+        fireEvent.click(foot.getByRole('link', { name: 'Preferences' }));
+        expect(navigateSpy).toHaveBeenCalledWith('/settings');
+    });
+
+    it('goes to the Dashboard from the Atlas logo', () => {
         countsMock.mockReturnValue({});
         server.use(...defaultHandlers);
-        const { unmount } = renderWithProviders(<Shell />);
-        const admin = await screen.findByTestId('nav-item-admin');
-        const about = screen.getByTestId('nav-item-about');
-        expect(about).toHaveAttribute('href', '/about');
-        expect(about).toHaveTextContent('Help & About');
-        expect(navIds().slice(-2)).toEqual([admin, about]);
-        unmount();
-
-        server.use(http.get('http://localhost:3000/api/auth/me', () => HttpResponse.json(makeUser({ org_role: 'member' }))));
-        renderWithProviders(<Shell />);
-        await waitFor(() =>
-            expect(navIds().slice(-2)).toEqual([screen.getByTestId('nav-item-settings'), screen.getByTestId('nav-item-about')])
-        );
+        renderWithProviders(<Shell />, { initialEntries: ['/about'] });
+        const home = screen.getByRole('link', { name: 'Atlas home' });
+        expect(home).toHaveAttribute('href', '/');
+        navigateSpy.mockClear();
+        fireEvent.click(home);
+        expect(navigateSpy).toHaveBeenCalledWith('/');
     });
 
     it('collapses to icons with tooltips, and remembers it per browser', async () => {
@@ -98,6 +106,9 @@ describe('AppShell', () => {
         expect(screen.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false');
         expect(screen.queryByText('Alerts & Admin')).not.toBeInTheDocument();
         // Labels leave the row but stay its accessible name.
+        // The rail has no foot for links: both are back in the list, last.
+        expect(screen.queryByRole('navigation', { name: 'Preferences and help' })).not.toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Preferences' })).toHaveAttribute('href', '/settings');
         expect(screen.getByRole('link', { name: 'Help & About' })).toHaveAttribute('href', '/about');
         expect(screen.getByText('3')).toBeInTheDocument();
         expect(window.localStorage.getItem('atlas.sidenavCollapsed')).toBe('1');
@@ -107,28 +118,6 @@ describe('AppShell', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
         expect(screen.getByText('Alerts & Admin')).toBeInTheDocument();
         expect(window.localStorage.getItem('atlas.sidenavCollapsed')).toBe('0');
-    });
-
-    // NOTICE term 1: visible on every page without opening a menu.
-    it.each([
-        ['with the sidebar open', '0', false],
-        ['with the sidebar collapsed', '1', false],
-        ['on a phone', '0', true],
-    ])('shows the SSPART credit once %s', async (_, collapsed, phone) => {
-        countsMock.mockReturnValue({});
-        server.use(...defaultHandlers);
-        window.localStorage.setItem('atlas.sidenavCollapsed', collapsed);
-        mobile = phone;
-        const matchMedia = window.matchMedia;
-        if (phone) window.matchMedia = (query) => ({ ...matchMedia(query), matches: query.includes('max-width') });
-        try {
-            renderWithProviders(<Shell />);
-            expect(await screen.findAllByRole('link', { name: 'by SSPART' })).toHaveLength(1);
-        } finally {
-            mobile = false;
-            window.matchMedia = matchMedia;
-            window.localStorage.removeItem('atlas.sidenavCollapsed');
-        }
     });
 
     it('asks before navigating away from a dirty draft', async () => {

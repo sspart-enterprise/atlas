@@ -14,10 +14,8 @@ test.describe('mobile responsive @mobile', () => {
         for (const label of ['Dashboard', 'Tasks', 'Queue', 'Notifications']) {
             await expect(quick.getByRole('link', { name: label })).toBeVisible();
         }
-        await expect(page.getByRole('banner').getByRole('link', { name: 'by SSPART' })).toBeVisible();
         await page.getByRole('button', { name: 'Open navigation' }).click();
         const menu = page.getByRole('dialog');
-        await expect(menu.getByRole('link', { name: 'by SSPART' })).toBeVisible();
         await menu.getByRole('link', { name: 'Reminders' }).click();
         await expect(page).toHaveURL(/\/reminders$/);
         await expect(menu).toBeHidden();

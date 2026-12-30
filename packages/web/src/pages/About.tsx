@@ -8,7 +8,7 @@ import { useAbout } from '../hooks/useAbout.js';
 import { useSetPageTitle } from '../components/shell/index.js';
 import { PageHeader } from '../components/PageHeader.js';
 import { ApiErrorAlert } from '../components/ApiErrorAlert.js';
-import { Attribution } from '../components/Attribution.js';
+import { Signature } from '../components/Attribution.js';
 import { LegalNotice } from '../components/LegalNotice.js';
 import { COLOR } from '../theme/colors.js';
 import { SettingsSection } from './settings/SettingsSection.js';
@@ -199,12 +199,8 @@ export function About() {
             <SettingsSection title="Credits">
                 <Box sx={GRID_SX}>
                     <FactRow label="Made by">
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-                            <Attribution prefix={null} height={28} />
-                            <ExternalLink href="mailto:sspart.org@gmail.com">
-                                sspart.org@gmail.com
-                            </ExternalLink>
-                        </Box>
+                        SSPART (
+                        <ExternalLink href="mailto:sspart.org@gmail.com">sspart.org@gmail.com</ExternalLink>)
                     </FactRow>
                     <FactRow label="Thanks">
                         <Plain>
@@ -214,6 +210,8 @@ export function About() {
                     </FactRow>
                 </Box>
             </SettingsSection>
+
+            <Signature />
         </Box>
     );
 }

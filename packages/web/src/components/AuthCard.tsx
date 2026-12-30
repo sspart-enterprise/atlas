@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import { COLOR } from '../theme/colors.js';
 import { AtlasLogo } from './AtlasLogo.js';
-import { Attribution } from './Attribution.js';
+import { Signature } from './Attribution.js';
 import { LegalNotice } from './LegalNotice.js';
 import { SspartText, SspartStack, SspartCard } from '@sspart/ui/layout';
 
@@ -56,7 +56,7 @@ export function AuthCard({
                 </SspartStack>
                 {children}
             </SspartCard>
-            <Attribution prefix='Atlas, by' />
+            <Signature />
             <Box sx={{ maxWidth: width }}>
                 <LegalNotice align='center' />
             </Box>

@@ -69,7 +69,7 @@ describe('AuthGate', () => {
         expect(await screen.findByRole('heading', { name: 'Set a new password' })).toBeInTheDocument();
         expect(screen.queryByText('the shell')).not.toBeInTheDocument();
         // NOTICE term 1: the pages outside the shell carry the credit and the legal notice too.
-        expect(await screen.findByRole('link', { name: 'Atlas, by SSPART' })).toHaveAttribute('href', 'https://sspart-enterprise.com');
+        expect(await screen.findByRole('link', { name: 'from SSPART' })).toHaveAttribute('href', 'https://sspart-enterprise.com');
         expect(screen.getByText(/© 2026 Sspart Enterprise Private Limited/)).toBeInTheDocument();
 
         // The form loads on demand.

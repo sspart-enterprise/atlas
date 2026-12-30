@@ -28,7 +28,7 @@ describe('About', () => {
         expect(issues).toHaveAttribute('target', '_blank');
         expect(screen.getByRole('link', { name: /github\.com\/sspart-enterprise\/atlas/i })).toBeInTheDocument();
         expect(screen.getByText('Credits')).toBeInTheDocument();
-        expect(await screen.findByRole('link', { name: 'SSPART' })).toHaveAttribute('href', 'https://sspart-enterprise.com');
+        expect(await screen.findByRole('link', { name: 'from SSPART' })).toHaveAttribute('href', 'https://sspart-enterprise.com');
         expect(screen.queryByText('Stack')).toBeNull();
         // The four things AGPL section 0 asks of "Appropriate Legal Notices"; NOTICE term 1 hangs on them.
         expect(screen.getByText(/© 2026 Sspart Enterprise Private Limited.*share and change it, also commercially.*no warranty/)).toBeInTheDocument();

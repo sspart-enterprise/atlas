@@ -699,7 +699,7 @@ is a **Script** step in the workflow, where you type the command and Atlas runs 
 
 ![Help & About](images/doc-54-settings-help.png)
 
-**Help & About** (`/about`) is the last sidenav row, below Admin for org admins: the server's
+**Help & About** (`/about`) is the question mark at the foot of the sidebar, beside Preferences: the server's
 version, commit, build date, database schema and runner protocol; docs, source and licence
 links; **Show the Get started checklist**; **Report a bug**; and credits.
 

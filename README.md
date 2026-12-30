@@ -41,7 +41,7 @@ Atlas is free and open source under the [GNU AGPL v3.0](LICENSE). There is no pa
 
 - **Use it** for anything, including commercially. It costs nothing.
 - **Change it and share it.** If people use your changed version over a network, offer them its source.
-- **Keep the credit.** The "by SSPART" logo and link stay visible on every page, phones included, as [NOTICE](NOTICE) sets out. This is the one condition we add. The SSPART and Atlas names and logos are not part of the licence.
+- **Keep the credit.** The "from SSPART" logo and link stay visible on the sign-in, setup and password pages and on Help & About, phones included, as [NOTICE](NOTICE) sets out. This is the one condition we add. The SSPART and Atlas names and logos are not part of the licence.
 
 Third-party software: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
