@@ -39,7 +39,7 @@ export interface PullRequests {
     /** With a server credential's token. Null on any failure. */
     read(url: string, token: string): Promise<PrRead | null>;
     /** Through a runner's own CLI login. Null on any failure. */
-    readViaRunner(runnerId: string, url: string): Promise<PrRead | null>;
+    readViaRunner(runnerId: string, url: string, identity?: string | null): Promise<PrRead | null>;
     /** On the server: local mode, or runner mode when `serverOpensWithCredential` and the repo has a credential. */
     open(input: OpenPrInput): Promise<OpenPullRequestResult>;
     /** Spread into `git.op openPr` / `local.rpc gh.prView`: `{}` for GitHub, `{ provider: 'gitlab' }`. */

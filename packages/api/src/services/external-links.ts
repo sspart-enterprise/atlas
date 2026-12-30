@@ -11,6 +11,7 @@ import { CI_MAX_PAGES, combineCi, type CiResult, type GithubCheckRun, type Githu
 import type { RedPr } from './ci-follow-through.js';
 import { callRunner, isRunnerOnline } from './runner-rpc.js';
 import { executionMode, userRunner } from './runner-exec.js';
+import { gitIdentityFor } from './git-identities.js';
 import { hostEnv } from './git-env.js';
 import { githubApiBase, parseGithubPrUrl } from './github-host.js';
 import { prProviderFor, providerFor, type PrRead } from './git-providers/index.js';
@@ -160,13 +161,13 @@ const lower = (v: unknown) => (typeof v === 'string' ? v.toLowerCase() : v);
  * GraphQL (upper-case enums, EXPECTED), folded here into the REST shapes
  * `combineCi` reads. Null on any failure, like the REST path.
  */
-export async function fetchGithubPrViaRunner(runnerId: string, url: string): Promise<PrRead | null> {
+export async function fetchGithubPrViaRunner(runnerId: string, url: string, identity: string | null = null): Promise<PrRead | null> {
     if (!parseGithubPrUrl(url)) return null;
     try {
         const res = await callRunner<ILocalRpcResult>(
             runnerId,
             'local.rpc',
-            { op: 'gh.prView', url, fields: ['state', 'headRefOid', 'statusCheckRollup'] },
+            { op: 'gh.prView', url, fields: ['state', 'headRefOid', 'statusCheckRollup'], identity },
             { timeoutMs: 60_000 },
         );
         const pr = JSON.parse((res as { json: string }).json) as { state?: unknown; headRefOid?: unknown; statusCheckRollup?: unknown };
@@ -297,7 +298,7 @@ async function syncPrStates(itemId: string, onlyStale: boolean): Promise<void> {
         } else if (hit) {
             const runnerId = await prRunner();
             if (!runnerId) continue;
-            pr = await hit.provider.pr.readViaRunner(runnerId, row.url);
+            pr = await hit.provider.pr.readViaRunner(runnerId, row.url, await gitIdentityFor(item.owner_user_id, item.project_id));
         }
         const state = pr?.state ?? null;
         const ci = pr?.ci ?? null;

@@ -264,6 +264,22 @@ export function RunnerDetail() {
                 )}
             </Section>
 
+            <Section title="Git identities">
+                {caps && caps.git_identities.length > 0 ? (
+                    <SspartStack direction="row" spacing={0.25} useFlexGap sx={{ flexWrap: 'wrap', mb: 0.5 }}>
+                        {caps.git_identities.map((i) => (
+                            <SspartBadge key={i.name} variant='outline'>{`${i.name} · ${i.type === 'app' ? 'bot' : 'GitHub login'}`}</SspartBadge>
+                        ))}
+                    </SspartStack>
+                ) : (
+                    <SspartText sx={MUTED}>None: jobs use this machine&apos;s own git and GitHub login.</SspartText>
+                )}
+                <SspartText variant='caption' as='p' sx={{ ...MUTED, mt: 0.5 }}>
+                    Add one with <Box component="code" sx={MONO}>{`atlas-runner identity add --name ${r.name} --bot <folder>`}</Box> (or{' '}
+                    <Box component="code" sx={MONO}>--gh &lt;login&gt;</Box>), then press Re-check. Keys stay on this machine.
+                </SspartText>
+            </Section>
+
             <Section title="Toolchains">
                 <Facts
                     title="Toolchains"

@@ -26,7 +26,7 @@ function runner(over: Partial<IRunner> = {}): IRunner {
         hostname: 'mia-mbp',
         os: 'darwin',
         version: '0.2.0',
-        capabilities: { claude: true, copilot: false, ollama: true, codex: false, gemini: false, opencode: false, gh: true, glab: true, git: true, versions: {}, logged_in: { gh: false, glab: false, claude: null, codex: null, copilot: null, gemini: null, opencode: null }, simulated: false, arch: 'x64', tools: {}, env_keys: [], env_file: '', probed_at: '' },
+        capabilities: { claude: true, copilot: false, ollama: true, codex: false, gemini: false, opencode: false, gh: true, glab: true, git: true, versions: {}, logged_in: { gh: false, glab: false, claude: null, codex: null, copilot: null, gemini: null, opencode: null }, simulated: false, arch: 'x64', tools: {}, env_keys: [], env_file: '', probed_at: '', git_identities: [] },
         workspace_path: '/w',
         max_parallel_jobs: 2,
         status: 'online',
@@ -150,7 +150,7 @@ describe('My runners', () => {
                     runner({
                         id: 'r-3',
                         name: 'sim',
-                        capabilities: { claude: false, copilot: true, ollama: false, codex: true, gemini: true, opencode: false, gh: false, glab: false, git: true, versions: {}, logged_in: { gh: false, glab: false, claude: null, codex: null, copilot: null, gemini: null, opencode: null }, simulated: true, arch: 'x64', tools: {}, env_keys: [], env_file: '', probed_at: '' },
+                        capabilities: { claude: false, copilot: true, ollama: false, codex: true, gemini: true, opencode: false, gh: false, glab: false, git: true, versions: {}, logged_in: { gh: false, glab: false, claude: null, codex: null, copilot: null, gemini: null, opencode: null }, simulated: true, arch: 'x64', tools: {}, env_keys: [], env_file: '', probed_at: '', git_identities: [] },
                         live_jobs: [],
                     }),
                 ]),

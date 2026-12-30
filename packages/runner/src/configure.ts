@@ -5,7 +5,7 @@ import { createServer } from 'node:net';
 import { homedir, hostname } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import type { CliDialect, IRunnerDeviceCode, IRunnerDeviceToken } from '@atlas/shared';
-import { runnerHome, saveConfig, type IRunnerConfig } from './config.js';
+import { runnerHome, savedIdentities, saveConfig, type IGitIdentity, type IRunnerConfig } from './config.js';
 import { ENV_FILE_HEADER } from './env-file.js';
 import { probeCapabilities } from './probe.js';
 
@@ -14,6 +14,8 @@ export interface IConfigureOptions {
     name: string;
     workspace: string;
     proxyPort?: number;
+    /** Added to the identities this name already has. */
+    gitIdentities?: IGitIdentity[];
     log?: (line: string) => void;
     /** Poll interval override (tests). */
     intervalMs?: number;
@@ -21,6 +23,11 @@ export interface IConfigureOptions {
     clis?: Partial<Record<CliDialect, boolean>>;
     /** Home folder holding the CLIs' configs (tests); defaults to the user's. */
     home?: string;
+}
+
+/** One identity per name: a new one replaces the old one with its name. */
+export function withIdentities(saved: IGitIdentity[], added: IGitIdentity[]): IGitIdentity[] {
+    return [...new Map([...saved, ...added].map((i) => [i.name, i])).values()];
 }
 
 async function post<T>(url: string, body: unknown): Promise<T> {
@@ -173,6 +180,7 @@ export async function configureRunner(opts: IConfigureOptions): Promise<IRunnerC
             token: answer.token,
             workspace: resolve(opts.workspace),
             proxy_port: opts.proxyPort ?? (await pickProxyPort(answer.name)),
+            git_identities: withIdentities(savedIdentities(answer.name), opts.gitIdentities ?? []),
         };
         const file = saveConfig(config);
         const envPath = join(dirname(file), 'env');

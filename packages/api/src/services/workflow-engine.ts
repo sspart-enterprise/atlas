@@ -471,7 +471,7 @@ async function createWorkflowRun(
         const fitKey = loop && verdicts ? foreachFitKey(userId, workflowId, loop.repo) : null;
         const known = fitKey === null ? undefined : verdicts?.get(fitKey);
         if (known) throw known;
-        const fit = await runnerFit(userId, workflow, item ? item.project_id : (loop?.parent.project_id ?? null), item?.repo_ids ?? (loop ? [loop.repo.id] : null));
+        const fit = await runnerFit(userId, workflow, item ? item.project_id : (loop?.parent.project_id ?? null), item?.repo_ids ?? (loop ? [loop.repo.id] : null), projectId);
         if ('runner_id' in fit) runnerId = fit.runner_id;
         else if (fit.reason !== RUNNER_WAIT.none) {
             const refusal = new WorkflowStartError('conflict', `No runner can take this now: ${fit.reason}.`, fit.reason !== RUNNER_WAIT.busy, fit.reason);

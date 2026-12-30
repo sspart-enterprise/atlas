@@ -678,7 +678,7 @@ describe('PR state refresh', () => {
             expect(callRunner).toHaveBeenCalledWith(
                 'runner-1',
                 'local.rpc',
-                { op: 'gh.prView', url: taskPr, fields: ['state', 'headRefOid', 'statusCheckRollup'] },
+                { op: 'gh.prView', url: taskPr, fields: ['state', 'headRefOid', 'statusCheckRollup'], identity: null },
                 expect.anything(),
             );
             expect(fetchMock).not.toHaveBeenCalled();

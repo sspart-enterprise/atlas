@@ -513,7 +513,7 @@ async function openWorkspace(
     if (!repo || (!runnerId && !repo.git_path)) return null;
     // On a runner: a detached checkout of the runner's own clone (`repo.op testOpen`).
     const workspace = runnerId
-        ? ((await callRunner<IRepoOpResult>(runnerId, 'repo.op', { op: 'testOpen', repo: toRunnerRepo(repo), run_id: testRunId })) as { path: string; base_sha: string })
+        ? ((await callRunner<IRepoOpResult>(runnerId, 'repo.op', { op: 'testOpen', repo: await toRunnerRepo(repo, runnerId), run_id: testRunId })) as { path: string; base_sha: string })
         : await openTestWorkspace(repo, testRunId);
     await db
         .updateTable('agent_test_runs')

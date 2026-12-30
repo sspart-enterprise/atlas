@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
-import type { IRunner, IRunnerDetail } from '@atlas/shared';
+import type { IGitIdentityChoices, IRunner, IRunnerDetail } from '@atlas/shared';
 import { request } from './api.js';
 
 // The runner page's calls live here, imported only by lazy modules, not in api.ts's
@@ -18,6 +18,11 @@ export const runnerEnvApi = {
     /** The owner's own personal runner: labels only. */
     updateLabels: (id: string, labels: string[]) => send<IRunner>('PATCH', `/runners/${encodeURIComponent(id)}`, { labels }),
     probe: (id: string) => send<{ ok: true }>('POST', `/runners/${encodeURIComponent(id)}/probe`, {}),
+    gitIdentities: () => request<IGitIdentityChoices>('/me/git-identities'),
+    /** `projectId` null sets my default; `identity` null is the machine's own login. */
+    setGitIdentity: (projectId: string | null, identity: string | null) =>
+        send<void>('PUT', `/me/git-identities${projectId === null ? '' : `/${encodeURIComponent(projectId)}`}`, { identity }),
+    clearGitIdentity: (projectId: string) => send<void>('DELETE', `/me/git-identities/${encodeURIComponent(projectId)}`),
     /** "Test on my runner": 202 `{test_id}`; output streams as `dry_run_*` SSE with `dryRunId = test_id`. */
     setupTest: (projectId: string, repoId: string, runnerId: string) =>
         send<{ test_id: string }>('POST', `/projects/${encodeURIComponent(projectId)}/repos/${encodeURIComponent(repoId)}/setup-test`, {

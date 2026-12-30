@@ -4,6 +4,9 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
+/** A GitHub identity this machine may work as (ADR 0066): where its secret is, never the secret. */
+export type IGitIdentity = { name: string; type: 'app'; folder: string } | { name: string; type: 'gh'; login: string };
+
 /** One configured runner: `~/.atlas-runner/<name>/config.json`, mode 0600. */
 export interface IRunnerConfig {
     url: string;
@@ -13,6 +16,7 @@ export interface IRunnerConfig {
     workspace: string;
     /** The local MCP + API proxy port; 0 picks a free one. */
     proxy_port: number;
+    git_identities?: IGitIdentity[];
 }
 
 /** `ATLAS_RUNNER_HOME` moves the config root (tests; several users on one machine). */
@@ -40,4 +44,9 @@ export function saveConfig(config: IRunnerConfig): string {
     // writeFileSync keeps an existing file's mode; the token must not be readable by others.
     chmodSync(file, 0o600);
     return file;
+}
+
+/** The identities saved for a runner name; none when it was never configured. */
+export function savedIdentities(name: string): IGitIdentity[] {
+    return existsSync(join(runnerDir(name), 'config.json')) ? (loadConfig(name).git_identities ?? []) : [];
 }

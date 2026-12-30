@@ -139,5 +139,7 @@ export async function probeCapabilities(aiEnabled: boolean, file: IEnvFile = env
         env_keys: file.keys,
         env_file: file.path,
         probed_at: new Date().toISOString(),
+        // client.ts fills it from the runner's config.
+        git_identities: [],
     };
 }

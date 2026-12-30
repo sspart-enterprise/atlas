@@ -21,7 +21,7 @@ function runner(id: string, name: string, tools: Record<string, string>): IRunne
         capabilities: {
             claude: true, copilot: false, ollama: false, codex: false, gemini: false, opencode: false, gh: true, glab: false, git: true,
             versions: {}, logged_in: { gh: true, glab: null, claude: null, codex: null, copilot: null, gemini: null, opencode: null },
-            simulated: false, arch: 'x64', tools, env_keys: [], env_file: '', probed_at: '',
+            simulated: false, arch: 'x64', tools, env_keys: [], env_file: '', probed_at: '', git_identities: [],
         },
         workspace_path: '/w', max_parallel_jobs: 1, status: 'online', last_seen_at: null, revoked_at: null, created_at: '', live_jobs: [],
     };

@@ -76,7 +76,7 @@ async function runScript(userId: string, args: { project_id: string; repo_id?: s
         return `Error: ${(err as Error).message}`;
     }
     const id = `chat-${randomUUID()}`;
-    const ref = { run_id: id, repos: [toRunnerRepo(repo)], branch: `atlas/${id}` };
+    const ref = { run_id: id, repos: [await toRunnerRepo(repo, runnerId)], branch: `atlas/${id}` };
     const mask = await secretValues(args.project_id);
     try {
         await callRunner<ICheckoutPrepareResult>(runnerId, 'checkout.prepare', { ...ref, push_upstream: false, commit_message: null });

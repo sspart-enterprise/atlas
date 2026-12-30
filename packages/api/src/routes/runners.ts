@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Sspart Enterprise Private Limited. Additional terms: see NOTICE.
 import type { App, Reply, Req } from '../http/app.js';
 import type { WebSocket } from 'ws';
-import { RunnerApproveSchema, RunnerDeviceCodeSchema, RunnerDeviceTokenSchema, UpdateRunnerSchema } from '@atlas/shared';
+import { RunnerApproveSchema, RunnerDeviceCodeSchema, RunnerDeviceTokenSchema, SetGitIdentitySchema, UpdateRunnerSchema } from '@atlas/shared';
 import { viewerOf, visibleProjectIds } from '../services/authz.js';
 import { actingUserId, requireOrgAdmin, requireUser } from '../services/principal.js';
 import { attachRunnerSocket } from '../services/runner-rpc.js';
@@ -20,6 +20,7 @@ import {
 } from '../services/runners.js';
 import { ApiError } from '../utils/errors.js';
 import { CLI_FIX_COMMANDS } from '../services/failure-hints.js';
+import { clearGitIdentity, getGitIdentities, setGitIdentity } from '../services/git-identities.js';
 import { runnerFs } from '../services/runner-local.js';
 import { runnerTarball } from '../services/runner-package.js';
 import { ATLAS_VERSION } from '../config.js';
@@ -76,6 +77,27 @@ export async function runnersRoutes(app: App) {
     app.get('/api/runners', async (req, reply) => {
         // 'personal': the chat assistant (a run token) lists its person's runners too.
         return reply.send(await listRunners({ userId: await actingUserId(req) }));
+    });
+
+    // Which of their runners' git identities a person's work uses (ADR 0066).
+    app.get('/api/me/git-identities', async (req, reply) => {
+        return reply.send(await getGitIdentities(requireUser(req).id));
+    });
+    app.put('/api/me/git-identities', async (req, reply) => {
+        const { identity } = SetGitIdentitySchema.parse(req.body);
+        await setGitIdentity(requireUser(req).id, null, identity);
+        return reply.status(204).send();
+    });
+    app.put('/api/me/git-identities/:projectId', async (req, reply) => {
+        const { projectId } = req.params as { projectId: string };
+        const { identity } = SetGitIdentitySchema.parse(req.body);
+        await setGitIdentity(requireUser(req).id, projectId, identity);
+        return reply.status(204).send();
+    });
+    app.delete('/api/me/git-identities/:projectId', async (req, reply) => {
+        const { projectId } = req.params as { projectId: string };
+        await clearGitIdentity(requireUser(req).id, projectId);
+        return reply.status(204).send();
     });
 
     app.get('/api/admin/runners', async (_req, reply) => {

@@ -11,6 +11,7 @@ import { useToast } from '../../hooks/useToast.js';
 import { COLOR } from '../../theme/colors.js';
 import { lazyNamed } from '../../utils/lazyNamed.js';
 import { GenericGitChip } from './ProjectReposCard.js';
+import { GitIdentityCard } from '../../components/GitIdentityCard.js';
 import { RequiredToolsCard } from './RequiredToolsCard.js';
 import { SspartIcon } from '@sspart/ui/icon';
 
@@ -71,6 +72,7 @@ export function SetupTab({ projectId }: Props) {
 
     return (
         <Box>
+            <GitIdentityCard projectId={projectId} />
             <RequiredToolsCard projectId={projectId} />
             <SspartText
                 variant='h6'

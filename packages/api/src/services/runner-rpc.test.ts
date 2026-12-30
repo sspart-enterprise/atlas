@@ -98,15 +98,15 @@ describe('hello', () => {
 
     // Protocol 5 (Gemini, W10 64404f24), 6 (runner env, W11 49da01be), 7 (step outputs, step.exec): the message names the server's version.
     it('refuses a protocol 3 runner (before GitLab) with the update message', async () => {
-        expect(RUNNER_PROTOCOL_VERSION).toBe(7);
+        expect(RUNNER_PROTOCOL_VERSION).toBe(8);
         const sock = await connect(runner, { protocol: 3 });
-        expect(sock.of('refused')[0]).toMatchObject({ reason: 'version', message: expect.stringContaining('Update your runner: this server speaks runner protocol 7, yours speaks 3.') });
+        expect(sock.of('refused')[0]).toMatchObject({ reason: 'version', message: expect.stringContaining('Update your runner: this server speaks runner protocol 8, yours speaks 3.') });
         expect(isRunnerOnline(runner.id)).toBe(false);
     });
 
     it('refuses a protocol 5 runner (before the runner env file) and stores nothing it sent', async () => {
         const sock = await connect(runner, { protocol: 5, capabilities: { ...CAPS, claude: true } });
-        expect(sock.of('refused')[0]).toMatchObject({ reason: 'version', message: expect.stringContaining('this server speaks runner protocol 7, yours speaks 5') });
+        expect(sock.of('refused')[0]).toMatchObject({ reason: 'version', message: expect.stringContaining('this server speaks runner protocol 8, yours speaks 5') });
         expect(sock.closed).toEqual({ code: RUNNER_CLOSE.refused, reason: 'version' });
         expect(isRunnerOnline(runner.id)).toBe(false);
         expect((await testDb.selectFrom('runners').select('capabilities').where('id', '=', runner.id).executeTakeFirstOrThrow()).capabilities).toBeNull();
@@ -114,7 +114,7 @@ describe('hello', () => {
 
     it('refuses a protocol 6 runner (before step outputs and step.exec) with the update message', async () => {
         const sock = await connect(runner, { protocol: 6 });
-        expect(sock.of('refused')[0]).toMatchObject({ reason: 'version', message: expect.stringContaining('Update your runner: this server speaks runner protocol 7, yours speaks 6.') });
+        expect(sock.of('refused')[0]).toMatchObject({ reason: 'version', message: expect.stringContaining('Update your runner: this server speaks runner protocol 8, yours speaks 6.') });
         expect(sock.closed).toEqual({ code: RUNNER_CLOSE.refused, reason: 'version' });
         expect(isRunnerOnline(runner.id)).toBe(false);
     });
@@ -523,10 +523,10 @@ describe('across replicas: presence', () => {
     it('e3) a capabilities frame (Re-check) updates the connection and the row, and tells the other replicas', async () => {
         await helloAs(sock, runner, { instance: 'i1' });
         peer.received.length = 0;
-        sock.receive({ type: 'capabilities', capabilities: { ...CAPS, tools: { java: '21.0.1' }, probed_at: '2026-11-12T10:00:00Z' } });
+        sock.receive({ type: 'capabilities', capabilities: { ...CAPS, tools: { java: '21.0.1' }, probed_at: '2026-11-12T10:00:00Z', git_identities: [] } });
         await until(() => peer.received.some((m) => m.t === 'runners.changed'), 'runners.changed');
         expect(runnerInfo(runner.id)?.capabilities.tools).toEqual({ java: '21.0.1' });
-        expect((await runnerRow(runner.id)).capabilities).toMatchObject({ tools: { java: '21.0.1' }, probed_at: '2026-11-12T10:00:00Z' });
+        expect((await runnerRow(runner.id)).capabilities).toMatchObject({ tools: { java: '21.0.1' }, probed_at: '2026-11-12T10:00:00Z', git_identities: [] });
     });
     it('e4) a capabilities frame leaves the row alone once another replica holds the runner; junk is ignored', async () => {
         await helloAs(sock, runner, { instance: 'i1' });

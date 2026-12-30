@@ -37,3 +37,7 @@ Subtitles: mine "Queued Tasks you own run on your runners first. With none free,
 
 ## Coming soon on this page
 - Nothing.
+
+## Default git identity (ADR 0066)
+
+My runners only, under the table, once I have a runner: `GitIdentityCard` without a project — **Work as**, saved on change with `PUT /api/me/git-identities`. Projects can override it on their Setup tab.

@@ -94,6 +94,7 @@ const TABLES: { name: string; omit?: string[] }[] = [
     { name: 'azdo_sources', omit: ['last_sync_at', 'last_sync_ok', 'last_sync_message', 'watermark'] },
     { name: 'budgets', omit: ['alerted_month', 'alerted_pct'] },
     { name: 'runners', omit: ['status', 'last_seen_at', 'connected_replica', 'connected_instance', 'capabilities'] },
+    { name: 'user_git_identities' },
     { name: 'scim_tokens', omit: ['last_used_at'] },
     { name: 'log_sinks', omit: ['last_delivered_at', 'last_error', 'last_error_at'] },
 ];

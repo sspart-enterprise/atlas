@@ -29,6 +29,8 @@ src/
 │                    gh's token from `GET /api/runner/github-token` goes to `gh auth login --with-token` on stdin only;
 │                    Jira's state from `GET /api/runner/connections` (no tokens) is printed before the start prompt
 ├── config.ts      → config file load/save (ATLAS_RUNNER_HOME moves the root)
+├── git-identity.ts→ git identities (ADR 0066): `withJobIdentity` wraps every job in client.ts and puts the identity its repos name
+│                    into the job's env through `withJobEnv`; bot tokens are minted here, `gh` logins read with `gh auth token`
 ├── env-file.ts    → the runner's env file (~/.atlas-runner/<name>/env): parse, 0600 check, withJobEnv for every
 │                    spawn, and the masks applied to everything the runner reports (ADR 0049; `summary`, `vars` and `outputs` are masked text keys since protocol 7)
 ├── client.ts      → startRunner(): socket, hello/heartbeat/reconnect, job dispatch, result buffer
@@ -52,8 +54,8 @@ CLI argv comes from `CLI_DIALECTS` in `@atlas/shared`; per-dialect disk paths ar
 ## Hard rules
 
 - Message and payload types come from `@atlas/shared` (`runner-protocol/`) — never redeclare them here.
-- Git uses the user's own credential helper and identity. Keep `GIT_TERMINAL_PROMPT=0` so a missing
-  login fails fast. Never add `http.extraheader` or a bot identity: the identity is the machine's configuration, never something the runner injects.
+- Git uses the user's own credential helper and identity, unless the job's repos name a git identity set up on this machine (ADR 0066). Keep `GIT_TERMINAL_PROMPT=0` so a missing
+  login fails fast. Never add `http.extraheader`, never take a token from the server, and never fall back to another login when a named identity fails.
 - A job's secrets (`setup`, `redact`, `run_token`) are never written anywhere but the job's own temp
   files, which are deleted when the job ends.
 - Protocol 7 (ADR 0059): `command.run` returns `outputs` only from the `$ATLAS_OUTPUT` file the runner itself created (0600, deleted in `finally`); a payload `env` can never override PATH, CI, `ATLAS_OUTPUT` or the env file. `step.exec` never logs its payload (it carries secrets). A protocol change to HTTP/Extract safety rules must be made in `step-exec.ts` and api `services/workflow-actions.ts` together.

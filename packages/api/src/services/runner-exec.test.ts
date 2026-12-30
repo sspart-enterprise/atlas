@@ -80,11 +80,11 @@ describe('small helpers', () => {
         expect(isRunnerGone(new Error('x'))).toBe(false);
     });
 
-    it('toRunnerRepo falls back to the server path and main', () => {
+    it('toRunnerRepo falls back to the server path and main', async () => {
         const repo = { id: 'r', name: 'n', git_url: '', git_path: '/srv/r', default_branch: ' ' } as IProjectRepo;
-        expect(toRunnerRepo(repo)).toEqual({ id: 'r', name: 'n', url: '/srv/r', default_branch: 'main' });
-        expect(toRunnerRepo({ ...repo, git_url: 'https://x/r.git', default_branch: 'dev' })).toMatchObject({ url: 'https://x/r.git', default_branch: 'dev' });
-        expect(toRunnerRepo({ ...repo, default_branch: null as unknown as string })).toMatchObject({ default_branch: 'main' });
+        expect(await toRunnerRepo(repo, 'r-1')).toEqual({ id: 'r', name: 'n', url: '/srv/r', default_branch: 'main', identity: null });
+        expect(await toRunnerRepo({ ...repo, git_url: 'https://x/r.git', default_branch: 'dev' }, 'r-1')).toMatchObject({ url: 'https://x/r.git', default_branch: 'dev' });
+        expect(await toRunnerRepo({ ...repo, default_branch: null as unknown as string }, 'r-1')).toMatchObject({ default_branch: 'main' });
     });
 
     it('runnerOfflineError names the runner, or its id when unknown', async () => {

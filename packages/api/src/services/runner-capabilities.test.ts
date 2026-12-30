@@ -10,7 +10,7 @@ describe('normalizeCapabilities', () => {
     });
 
     it('a protocol-6 frame comes back as sent', () => {
-        const caps = { ...SIMULATED_CAPS, tools: { java: '21', make: '' }, env_keys: ['FOO'], env_file: '/e', probed_at: '2026-11-12T00:00:00Z' };
+        const caps = { ...SIMULATED_CAPS, tools: { java: '21', make: '' }, env_keys: ['FOO'], env_file: '/e', probed_at: '2026-11-12T00:00:00Z', git_identities: [] };
         expect(normalizeCapabilities(caps)).toEqual(caps);
     });
 
@@ -33,7 +33,7 @@ describe('normalizeCapabilities', () => {
             tools: {},
             env_keys: [],
             env_file: '',
-            probed_at: '',
+            probed_at: '', git_identities: [],
         });
     });
 
@@ -48,7 +48,7 @@ describe('normalizeCapabilities', () => {
             env_file: {},
             probed_at: 1,
         });
-        expect(out).toMatchObject({ claude: false, versions: {}, tools: { java: '21' }, env_keys: ['A', 'B'], arch: '', env_file: '', probed_at: '' });
+        expect(out).toMatchObject({ claude: false, versions: {}, tools: { java: '21' }, env_keys: ['A', 'B'], arch: '', env_file: '', probed_at: '', git_identities: [] });
         expect(out?.logged_in).toMatchObject({ gh: null, claude: false });
         expect(normalizeCapabilities({ tools: 'x', env_keys: 'A' })).toMatchObject({ tools: {}, env_keys: [] });
     });

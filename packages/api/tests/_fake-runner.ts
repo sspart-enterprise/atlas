@@ -26,7 +26,7 @@ export const SIMULATED_CAPS: IRunnerCapabilities = {
     tools: {},
     env_keys: [],
     env_file: '',
-    probed_at: '',
+    probed_at: '', git_identities: [],
 };
 
 type StartMsg = Extract<ServerToRunner, { type: 'job.start' }>;

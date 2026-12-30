@@ -9,8 +9,8 @@ import base from './vitest.config.js';
 // run, and no coverage: it measures the runner process, which v8 in this
 // process cannot see.
 const url = process.env['RUNNER_E2E_DATABASE_URL'] ?? 'postgres://atlas:atlas@localhost:5500/atlas_test_runnere2e';
-// globalSetup (create + migrate + run lock) reads DATABASE_URL from this process.
-process.env['DATABASE_URL'] = url;
+// globalSetup (create + migrate + run lock) reads TEST_DATABASE_URL from this process.
+process.env['TEST_DATABASE_URL'] = url;
 
 // Spread, not mergeConfig: mergeConfig concatenates `include`, which would run the whole api suite.
 export default defineConfig({
